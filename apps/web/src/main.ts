@@ -8,6 +8,8 @@ import { createIsland } from "./world/createIsland";
 import { createHud } from "./ui/createHud";
 import { InputManager } from "./player/InputManager";
 import { ThirdPersonCamera } from "./camera/ThirdPersonCamera";
+import { MultiplayerClient } from "./network/MultiplayerClient";
+import { RemotePlayerView } from "./network/RemotePlayerView";
 import "./style.css";
 
 async function start(): Promise<void> {
@@ -61,12 +63,15 @@ async function start(): Promise<void> {
 
   const input = new InputManager();
   const followCamera = new ThirdPersonCamera(camera);
+  const remotePlayers = new RemotePlayerView(scene);
   const playerPosition = new THREE.Vector3();
   const cameraTarget = new THREE.Vector3();
+  const multiplayerServerUrl = (import.meta.env.VITE_GAME_SERVER_URL ?? "").trim();
 
   let quality: QualityPreset = "medium";
   let isPlaying = false;
   let playerController: import("./player/PlayerController").PlayerController | null = null;
+  let multiplayer: MultiplayerClient | null = null;
 
   const hud = createHud(
     interfaceHost,
@@ -87,6 +92,7 @@ async function start(): Promise<void> {
   hud.setEngineStatus("ready");
   hud.setPhysicsResult(null);
   hud.setPlayerReady(false);
+  hud.setMultiplayerStatus(multiplayerServerUrl ? "CONNECTING" : "SOLO · NO SERVER URL");
 
   document.addEventListener("pointerlockchange", () => {
     const locked = document.pointerLockElement === renderer.domElement;
@@ -98,6 +104,7 @@ async function start(): Promise<void> {
     hud.setPlaying(locked);
   });
 
+  // Mouse motion changes only the follow-camera yaw/pitch. A/D are keyboard strafe.
   document.addEventListener("mousemove", (event) => {
     if (document.pointerLockElement === renderer.domElement) {
       followCamera.handleMouseMove(event);
@@ -127,8 +134,8 @@ async function start(): Promise<void> {
   const clock = new THREE.Clock();
   let lastFpsUpdate = 0;
   let lastHudUpdate = 0;
+  let networkSendAccumulator = 0;
 
-  // Start rendering immediately. The physics runtime is loaded independently.
   renderer.setAnimationLoop(() => {
     const delta = Math.min(clock.getDelta(), GAME_CONFIG.rendering.maxDeltaSeconds);
 
@@ -141,6 +148,21 @@ async function start(): Promise<void> {
         delta
       );
 
+      // Replicate movement snapshots at 20 Hz. The server validates each accepted position.
+      if (multiplayer?.connected) {
+        networkSendAccumulator += delta;
+        if (networkSendAccumulator >= 0.05) {
+          multiplayer.sendTransform({
+            x: position.x,
+            y: position.y,
+            z: position.z,
+            yaw: followCamera.getYaw(),
+            grounded: playerController.isGrounded()
+          });
+          networkSendAccumulator = 0;
+        }
+      }
+
       lastHudUpdate += delta;
       if (lastHudUpdate >= 0.1) {
         hud.setGrounded(playerController.isGrounded());
@@ -151,6 +173,7 @@ async function start(): Promise<void> {
       previewControls.update();
     }
 
+    remotePlayers.update(delta);
     renderer.render(scene, camera);
 
     const fps = telemetry.update(delta);
@@ -168,6 +191,45 @@ async function start(): Promise<void> {
       hud.setPhysicsResult(controller.physicsTest);
       hud.setPlayerReady(true);
       if (!controller.physicsTest.passed) console.warn(controller.physicsTest.message);
+
+      if (!multiplayerServerUrl) {
+        hud.setMultiplayerStatus("SOLO · SERVER NOT CONFIGURED");
+        return;
+      }
+
+      const network = new MultiplayerClient(multiplayerServerUrl);
+      multiplayer = network;
+
+      network.onStatus = (status) => hud.setMultiplayerStatus(status);
+      network.onWelcome = (welcome) => {
+        controller.setServerPosition(
+          welcome.player.x,
+          welcome.player.y,
+          welcome.player.z,
+          welcome.player.yaw
+        );
+        remotePlayers.applySnapshot(welcome.players, welcome.sessionId);
+      };
+      network.onPlayersSnapshot = (players) => {
+        remotePlayers.applySnapshot(players, network.sessionId);
+      };
+      network.onCorrection = (acceptedPlayer, reason) => {
+        controller.setServerPosition(
+          acceptedPlayer.x,
+          acceptedPlayer.y,
+          acceptedPlayer.z,
+          acceptedPlayer.yaw
+        );
+        console.warn(`[nexus network] server corrected movement: ${reason}`);
+      };
+      network.onLatency = (milliseconds) => {
+        console.debug(`[nexus network] round-trip: ${Math.round(milliseconds)} ms`);
+      };
+
+      void network.connect("Explorer").catch((error: unknown) => {
+        console.warn("[nexus network] multiplayer is unavailable:", error);
+        hud.setMultiplayerStatus("OFFLINE · SOLO MODE");
+      });
     })
     .catch((error: unknown) => {
       console.error("Player physics could not initialise:", error);
@@ -181,6 +243,8 @@ async function start(): Promise<void> {
 
   window.addEventListener("beforeunload", () => {
     input.dispose();
+    void multiplayer?.disconnect();
+    remotePlayers.dispose();
     playerController?.dispose();
     renderer.dispose();
   });
