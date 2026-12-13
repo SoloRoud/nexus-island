@@ -26,7 +26,7 @@ jobs:
         run: npm run test:movement
       - name: Build web and server
         run: npm run build
-      - name: Smoke test server health endpoint
+      - name: Smoke test server and Colyseus room
         shell: bash
         run: |
           node apps/server/dist/index.js > /tmp/nexus-island-server.log 2>&1 &
@@ -36,14 +36,20 @@ jobs:
             wait "$SERVER_PID" 2>/dev/null || true
           }
           trap cleanup EXIT
+
+          SERVER_READY=0
           for attempt in {1..20}; do
             if curl --fail --silent http://127.0.0.1:2567/health; then
-              printf '\n'
-              exit 0
+              printf '\\n'
+              SERVER_READY=1
+              break
             fi
             sleep 1
           done
-          cat /tmp/nexus-island-server.log
-          exit 1
-      - name: Smoke test Colyseus room connection
-        run: node apps/web/tests/colyseus-room-smoke.mjs
+
+          if [ "$SERVER_READY" -ne 1 ]; then
+            cat /tmp/nexus-island-server.log
+            exit 1
+          fi
+
+          node apps/web/tests/colyseus-room-smoke.mjs
