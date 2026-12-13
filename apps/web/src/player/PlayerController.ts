@@ -152,7 +152,7 @@ export class PlayerController {
   }
 
   private fixedUpdate(input: InputManager, yaw: number): void {
-    const current = this.body.translation();
+    let current = this.body.translation();
 
     if (current.y < -15) {
       this.body.setTranslation({
@@ -160,6 +160,7 @@ export class PlayerController {
         y: this.spawn.y + CAPSULE_BOTTOM_OFFSET + 0.1,
         z: this.spawn.z
       }, true);
+      current = this.body.translation();
       this.verticalVelocity = 0;
       this.grounded = false;
     }
