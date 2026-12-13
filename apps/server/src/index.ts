@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { Server } from "colyseus";
+import { WebSocketTransport } from "@colyseus/ws-transport";
 import { FOUNDATION_ROOM_NAME } from "@nexus-island/game-core";
 import { FoundationRoom } from "./rooms/FoundationRoom.js";
 
@@ -20,7 +21,9 @@ const httpServer = createServer((request, response) => {
   response.end(JSON.stringify({ error: "not_found" }));
 });
 
-const gameServer = new Server({ server: httpServer });
+const gameServer = new Server({
+  transport: new WebSocketTransport({ server: httpServer })
+});
 gameServer.define(FOUNDATION_ROOM_NAME, FoundationRoom);
 
 await gameServer.listen(port);
