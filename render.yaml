@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: nexus-island-server
+    runtime: node
+    buildCommand: npm install && npm run build:server
+    startCommand: npm run start:server
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: CORS_ORIGIN
+        value: https://soloroud.github.io
