@@ -1,6 +1,30 @@
 import * as THREE from "three";
 import { createPreviewCharacter } from "../player/createPreviewCharacter";
 
+export interface StaticBoxCollider {
+  x: number;
+  y: number;
+  z: number;
+  halfX: number;
+  halfY: number;
+  halfZ: number;
+}
+
+export interface StaticCylinderCollider {
+  x: number;
+  y: number;
+  z: number;
+  halfHeight: number;
+  radius: number;
+}
+
+export interface IslandCollisionData {
+  terrainVertices: number[];
+  terrainIndices: number[];
+  boxes: StaticBoxCollider[];
+  cylinders: StaticCylinderCollider[];
+}
+
 function terrainHeight(x: number, z: number): number {
   const radius = Math.sqrt(x * x + z * z);
   const edge = THREE.MathUtils.smoothstep(radius, 58, 76);
@@ -12,7 +36,7 @@ function terrainHeight(x: number, z: number): number {
   return hills + ridge - edge * 12 - 1.1;
 }
 
-function createTerrain(): THREE.Mesh {
+function createTerrain(): { mesh: THREE.Mesh; vertices: number[]; indices: number[] } {
   const geometry = new THREE.PlaneGeometry(154, 154, 112, 112);
   geometry.rotateX(-Math.PI / 2);
   const positions = geometry.attributes.position;
@@ -45,10 +69,22 @@ function createTerrain(): THREE.Mesh {
   const terrain = new THREE.Mesh(geometry, material);
   terrain.name = "Island terrain";
   terrain.receiveShadow = true;
-  return terrain;
+
+  const indices = geometry.index ? Array.from(geometry.index.array) : [];
+  return {
+    mesh: terrain,
+    vertices: Array.from(positions.array),
+    indices
+  };
 }
 
-function addTree(group: THREE.Group, x: number, z: number, scale = 1): void {
+function addTree(
+  group: THREE.Group,
+  x: number,
+  z: number,
+  scale: number,
+  collision: IslandCollisionData
+): void {
   const y = terrainHeight(x, z);
   const tree = new THREE.Group();
   tree.position.set(x, y, z);
@@ -75,10 +111,19 @@ function addTree(group: THREE.Group, x: number, z: number, scale = 1): void {
   crown.castShadow = true;
   tree.add(crown);
   group.add(tree);
+
+  collision.cylinders.push({
+    x,
+    y: y + 0.82 * scale,
+    z,
+    halfHeight: 0.82 * scale,
+    radius: 0.21 * scale
+  });
 }
 
 function addBuilding(
   group: THREE.Group,
+  collision: IslandCollisionData,
   x: number,
   z: number,
   width: number,
@@ -124,9 +169,28 @@ function addBuilding(
     }
   }
   group.add(building);
+
+  collision.boxes.push(
+    {
+      x,
+      y: y + height / 2,
+      z,
+      halfX: width / 2,
+      halfY: height / 2,
+      halfZ: depth / 2
+    },
+    {
+      x,
+      y: y + height + 0.08,
+      z,
+      halfX: (width + 0.25) / 2,
+      halfY: 0.09,
+      halfZ: (depth + 0.25) / 2
+    }
+  );
 }
 
-function addNexusLandmark(group: THREE.Group): void {
+function addNexusLandmark(group: THREE.Group, collision: IslandCollisionData): void {
   const x = 0;
   const z = -4;
   const y = terrainHeight(x, z);
@@ -179,11 +243,27 @@ function addNexusLandmark(group: THREE.Group): void {
   beacon.position.y = 8.5;
   landmark.add(beacon);
   group.add(landmark);
+
+  collision.cylinders.push(
+    { x, y: y + 0.55, z, halfHeight: 0.55, radius: 4.9 },
+    { x, y: y + 5.2, z, halfHeight: 4.75, radius: 0.95 }
+  );
 }
 
-export function createIsland(): { group: THREE.Group; character: THREE.Group } {
+export function createIsland(): {
+  group: THREE.Group;
+  character: THREE.Group;
+  collision: IslandCollisionData;
+} {
   const group = new THREE.Group();
   group.name = "NEXUS ISLAND environment";
+
+  const collision: IslandCollisionData = {
+    terrainVertices: [],
+    terrainIndices: [],
+    boxes: [],
+    cylinders: []
+  };
 
   const ocean = new THREE.Mesh(
     new THREE.PlaneGeometry(500, 500),
@@ -198,25 +278,30 @@ export function createIsland(): { group: THREE.Group; character: THREE.Group } {
   ocean.receiveShadow = true;
   group.add(ocean);
 
-  group.add(createTerrain());
+  const terrain = createTerrain();
+  group.add(terrain.mesh);
+  collision.terrainVertices = terrain.vertices;
+  collision.terrainIndices = terrain.indices;
 
   const treeRows = [
     [-34, -26], [-28, -35], [-19, -31], [27, -30], [38, -20],
     [33, 2], [40, 13], [27, 29], [12, 38], [-25, 30], [-38, 16],
     [-41, 0], [-32, -6], [18, -43], [-8, 43], [48, 24], [-48, -22]
   ];
-  treeRows.forEach(([x, z], index) => addTree(group, x, z, 0.8 + (index % 4) * 0.13));
+  treeRows.forEach(([x, z], index) => {
+    addTree(group, x, z, 0.8 + (index % 4) * 0.13, collision);
+  });
 
-  addBuilding(group, 19, 13, 5, 5, 8.5, 0xc3bba4);
-  addBuilding(group, 27, 14, 4.5, 5, 5.8, 0xb9a98e);
-  addBuilding(group, 21, 22, 6, 4, 4.5, 0x7d9ca0);
-  addBuilding(group, 31, 23, 4, 4, 7.1, 0xd1c9af);
-  addBuilding(group, -25, 18, 5, 6, 4.2, 0xc7b896);
-  addNexusLandmark(group);
+  addBuilding(group, collision, 19, 13, 5, 5, 8.5, 0xc3bba4);
+  addBuilding(group, collision, 27, 14, 4.5, 5, 5.8, 0xb9a98e);
+  addBuilding(group, collision, 21, 22, 6, 4, 4.5, 0x7d9ca0);
+  addBuilding(group, collision, 31, 23, 4, 4, 7.1, 0xd1c9af);
+  addBuilding(group, collision, -25, 18, 5, 6, 4.2, 0xc7b896);
+  addNexusLandmark(group, collision);
 
   const character = createPreviewCharacter();
   character.position.set(8, terrainHeight(8, 7) + 0.1, 7);
   group.add(character);
 
-  return { group, character };
+  return { group, character, collision };
 }
