@@ -207,19 +207,8 @@ export function createHud(
   });
 
   host.querySelector<HTMLButtonElement>("#reset-bindings")?.addEventListener("click", () => {
-    const defaults: ControlAction[] = ["forward", "backward", "left", "right", "jump", "sprint"];
-    const defaultCodes = ["KeyW", "KeyS", "KeyA", "KeyD", "Space", "ShiftLeft"];
-    defaults.forEach((action, index) => {
-      const current = input.getBindings()[action];
-      if (current !== defaultCodes[index]) {
-        input.beginRebind(action);
-        // Use the same validation/persistence path as a user key press.
-        window.dispatchEvent(new KeyboardEvent("keydown", {
-          code: defaultCodes[index], bubbles: true, cancelable: true
-        }));
-      }
-    });
-    input.onRebindFeedback?.("Default bindings restored.", true);
+    input.resetBindings();
+    input.onRebindFeedback?.("Default key bindings restored.", true);
   });
 
   refreshBindings();
