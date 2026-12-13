@@ -7,6 +7,7 @@ export interface HudApi {
   setFps(fps: number): void;
   setQuality(quality: QualityPreset): void;
   setPlayerReady(ready: boolean): void;
+  setMultiplayerStatus(status: string): void;
   setPlaying(playing: boolean): void;
   setGrounded(grounded: boolean): void;
   setPosition(x: number, y: number, z: number, speed: number): void;
@@ -73,6 +74,7 @@ export function createHud(
       <div class="diagnostic-row"><span>PHYSICS</span><b id="physics-status">INITIALISING</b></div>
       <div class="diagnostic-row"><span>FRAME RATE</span><b id="fps-value">-- FPS</b></div>
       <div class="diagnostic-row"><span>PLAYER</span><b id="player-status">LOADING</b></div>
+      <div class="diagnostic-row"><span>MULTIPLAYER</span><b id="multiplayer-status">SOLO MODE</b></div>
     </aside>
 
     <section id="game-hud" class="game-hud" hidden>
@@ -216,6 +218,7 @@ export function createHud(
   const statusElement = host.querySelector<HTMLElement>("#engine-status");
   const physicsElement = host.querySelector<HTMLElement>("#physics-status");
   const playerStatus = host.querySelector<HTMLElement>("#player-status");
+  const multiplayerStatus = host.querySelector<HTMLElement>("#multiplayer-status");
   const fpsElement = host.querySelector<HTMLElement>("#fps-value");
   const footerElement = host.querySelector<HTMLElement>("#footer-status");
   const groundState = host.querySelector<HTMLElement>("#ground-state");
@@ -247,6 +250,9 @@ export function createHud(
         enterButton.textContent = ready ? "ENTER THE ISLAND  →" : "INITIALISING PHYSICS...";
       }
       if (playerStatus) playerStatus.textContent = ready ? "READY" : "LOADING";
+    },
+    setMultiplayerStatus(status) {
+      if (multiplayerStatus) multiplayerStatus.textContent = status.toUpperCase();
     },
     setPlaying(playing) {
       if (introPanel) introPanel.hidden = playing;
