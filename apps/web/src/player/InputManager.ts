@@ -66,6 +66,14 @@ export class InputManager {
     this.onRebindFeedback?.("Pulsa una tecla para asignarla. Escape cancela.", true);
   }
 
+  resetBindings(): void {
+    this.bindings = { ...DEFAULT_BINDINGS };
+    this.pendingRebind = null;
+    this.clear();
+    this.saveBindings();
+    this.onBindingsChanged?.(this.getBindings());
+  }
+
   clear = (): void => {
     this.pressed.clear();
     this.jumpQueued = false;
