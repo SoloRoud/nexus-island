@@ -59,7 +59,7 @@ npm run test:movement
 npm run build
 ```
 
-CI runs movement regression tests, checks TypeScript, builds both apps, starts the server and requests `/health`. Manual two-client network testing remains necessary.
+CI runs six movement regression tests, checks TypeScript, builds both apps, starts the server, requests `/health`, and joins `nexus_players` to verify welcome/spawn, an accepted transform snapshot and ping/pong. Manual two-client network testing remains necessary.
 
 ## Deployment
 The browser is published from `apps/web/dist` by GitHub Pages. The server must be hosted separately. Never place private tokens in `VITE_*` environment variables because those values are embedded into the public browser bundle.
