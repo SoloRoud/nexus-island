@@ -118,7 +118,7 @@ export class InputManager {
     }
 
     const target = event.target;
-    if (target instanceof HTMLElement && target.matches("input, select, textarea, button")) {
+    if (target instanceof HTMLElement && target.matches("input, select, textarea")) {
       return;
     }
 
