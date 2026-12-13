@@ -78,7 +78,6 @@ async function start(): Promise<void> {
     input,
     () => {
       if (!playerController) return;
-      previewControls.enabled = false;
       followCamera.reset();
       renderer.domElement.requestPointerLock();
     },
@@ -95,6 +94,7 @@ async function start(): Promise<void> {
     input.clear();
 
     if (locked) previewControls.enabled = false;
+    else if (!playerController) previewControls.enabled = true;
     hud.setPlaying(locked);
   });
 
