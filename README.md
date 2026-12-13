@@ -1,22 +1,34 @@
 # NEXUS ISLAND
 
-NEXUS ISLAND is an original third-person 3D browser-game project. It is being developed in small, verifiable phases, starting with a real rendering and physics foundation.
+NEXUS ISLAND is an original third-person 3D browser-game project. It is being developed in small, verifiable phases, starting with a real rendering, physics and movement foundation.
 
-## Phase 0 preview
+## Phase 1 — playable prototype (0.2.0)
 
-The repository currently includes:
+The browser version now includes:
 
 - A Three.js scene rendered with WebGL.
-- A stylized island preview with ocean, terrain, trees, a small settlement and the Nexus landmark.
-- An original provisional character model.
-- An orbit camera with drag rotation, wheel zoom and reset.
-- Low, medium and high graphics profiles.
-- FPS telemetry and an engine diagnostics panel.
-- Rapier initialization and a falling-body ground-contact self-test.
-- A separate Colyseus server with a health endpoint and a small ping/pong foundation room.
+- An island with ocean, contoured terrain, trees, a small settlement and the Nexus landmark.
+- An original provisional character with simple walking animation.
+- A Rapier kinematic character controller with a capsule collider.
+- WASD movement relative to camera direction, jumping, sprinting, gravity and ground detection.
+- Static physics colliders for the terrain, buildings, tree trunks and Nexus structure.
+- A third-person follow camera with mouse look, scroll zoom and raycast-based obstacle avoidance.
+- Rebinding for movement, jump and sprint keys, saved in the browser.
+- Adjustable mouse sensitivity, graphics profiles, FPS telemetry and a live player HUD.
+- A separate Colyseus server foundation with a health endpoint and a small ping/pong room.
 - GitHub Actions workflows for build verification and GitHub Pages deployment.
 
-**This is a Phase 0 foundation, not a playable Battle Royale yet.** Character movement, combat, inventory, bots, matchmaking and real multiplayer gameplay remain future milestones.
+**This is a playable exploration prototype, not a complete Battle Royale yet.** Multiplayer matches, bots, inventory, items, building, combat, the aircraft drop sequence and safe-zone mechanics remain future milestones.
+
+## Controls
+
+1. Select **ENTER THE ISLAND** to begin. The game captures the mouse so it can control the third-person camera.
+2. **W / A / S / D** move relative to the camera.
+3. **Space** jumps and **Shift** sprints.
+4. Move the mouse to look around. Use the scroll wheel to change camera distance.
+5. Press **Escape** to release the mouse and pause. Open **Settings** to adjust sensitivity or rebind keys.
+
+The controls can be reassigned in Settings. Key bindings are saved in the current browser using local storage.
 
 ## Repository layout
 
@@ -76,16 +88,6 @@ The frontend base path is configured for:
 `https://soloroud.github.io/nexus-island/`
 
 The backend is **not** hosted by GitHub Pages. It needs a separate Node.js-capable service before browser multiplayer can be connected. No production server URL or private credentials are configured.
-
-## Preview controls
-
-- Drag with the primary mouse button: orbit the preview camera.
-- Mouse wheel: zoom.
-- **Reset View**: restore the initial camera angle.
-- Graphics selector: change the rendering profile.
-- Engine Diagnostics: show or hide engine status information.
-
-These are preview controls only; WASD movement and gameplay controls are planned for Phase 1.
 
 ## Documentation
 
