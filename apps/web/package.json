@@ -1,6 +1,6 @@
 {
   "name": "@nexus-island/web",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,7 +13,8 @@
     "@nexus-island/game-config": "0.1.0",
     "@nexus-island/game-core": "0.1.0",
     "@nexus-island/game-types": "0.1.0",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "@colyseus/sdk": "0.18.10"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",
