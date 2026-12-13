@@ -8,18 +8,19 @@
 - [x] Island preview and provisional character.
 - [x] Initial UI, quality profiles and FPS telemetry.
 - [x] Colyseus server shell, foundation room and health endpoint.
-- [x] CI build and server health smoke test verified.
-- [x] GitHub Actions workflows added.
-- [x] GitHub Pages source selected as GitHub Actions (user confirmed).
-- [ ] Verify the published URL and inspect the scene in a real browser.
-- [ ] Verify the preview in a real browser across target devices.
+- [x] CI build and server health smoke test.
+- [x] GitHub Pages deployment source configured and initial preview opened by the project owner.
 
 ## Phase 1 — Playable prototype
-- [ ] Third-person character controller, movement and ground detection.
-- [ ] Jump, gravity and collision handling.
-- [ ] Follow camera with wall avoidance.
-- [ ] Configurable controls and sensitivity.
-- [ ] Small purpose-built test map and functional HUD.
+- [x] Third-person capsule character controller using Rapier.
+- [x] WASD movement relative to camera, jumping, sprinting and gravity.
+- [x] Ground detection, slope handling, autostep and fall recovery.
+- [x] Terrain triangle-mesh collision and static obstacle colliders.
+- [x] Follow camera with mouse look, zoom and obstacle avoidance.
+- [x] Configurable keyboard bindings and mouse sensitivity.
+- [x] HUD with grounded state, coordinates, speed and engine diagnostics.
+- [ ] Hands-on browser verification of movement, jumping and camera behavior on target devices.
+- [ ] Further performance profiling and collision tuning.
 
 ## Phase 2 — Multiplayer
 - [ ] Hosted Colyseus connection and rooms.
