@@ -4,7 +4,6 @@ import { GAME_CONFIG } from "@nexus-island/game-config";
 import type { QualityPreset } from "@nexus-island/game-types";
 import { createRenderer, applyQualityProfile } from "./engine/renderer";
 import { FrameTelemetry } from "./engine/telemetry";
-import { runPhysicsSelfTest } from "./physics/selfTest";
 import { createIsland } from "./world/createIsland";
 import { createHud } from "./ui/createHud";
 import "./style.css";
@@ -79,23 +78,11 @@ async function start(): Promise<void> {
   hud.setEngineStatus("ready");
   hud.setPhysicsResult(null);
 
-  try {
-    const physicsResult = await runPhysicsSelfTest();
-    hud.setPhysicsResult(physicsResult);
-    if (!physicsResult.passed) console.warn(physicsResult.message);
-  } catch (error) {
-    console.error("Rapier initialisation failed:", error);
-    hud.setPhysicsResult({
-      passed: false,
-      finalHeight: Number.NaN,
-      message: "Rapier could not initialise"
-    });
-  }
-
   const telemetry = new FrameTelemetry();
   const clock = new THREE.Clock();
   let lastFpsUpdate = 0;
 
+  // Render the island immediately; the Rapier self-test is loaded as a separate chunk.
   renderer.setAnimationLoop(() => {
     const delta = Math.min(clock.getDelta(), GAME_CONFIG.rendering.maxDeltaSeconds);
     controls.update();
@@ -108,6 +95,21 @@ async function start(): Promise<void> {
       lastFpsUpdate = 0;
     }
   });
+
+  void import("./physics/selfTest")
+    .then(({ runPhysicsSelfTest }) => runPhysicsSelfTest())
+    .then((physicsResult) => {
+      hud.setPhysicsResult(physicsResult);
+      if (!physicsResult.passed) console.warn(physicsResult.message);
+    })
+    .catch((error: unknown) => {
+      console.error("Rapier initialisation failed:", error);
+      hud.setPhysicsResult({
+        passed: false,
+        finalHeight: Number.NaN,
+        message: "Rapier could not initialise"
+      });
+    });
 }
 
 start().catch((error: unknown) => {
