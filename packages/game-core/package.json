@@ -8,6 +8,11 @@
       "types": "./src/index.d.ts",
       "import": "./src/index.js",
       "default": "./src/index.js"
+    },
+    "./movement": {
+      "types": "./src/movement.d.ts",
+      "import": "./src/movement.js",
+      "default": "./src/movement.js"
     }
   }
 }
