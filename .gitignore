@@ -1,0 +1,10 @@
+node_modules/
+dist/
+**/dist/
+.vite/
+coverage/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
