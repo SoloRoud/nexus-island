@@ -32,6 +32,7 @@
 - [x] Handle server movement corrections and disconnect state.
 - [x] Add latency ping/pong measurement.
 - [x] Add local environment example and Render deployment Blueprint.
+- [x] Automated CI room test: join, welcome/spawn, accepted transform snapshot and ping/pong.
 - [ ] Deploy the Node server to a public host and set `VITE_GAME_SERVER_URL` in GitHub Actions variables.
 - [ ] Browser-test with two separate clients and verify latency, disconnect and reconnection behavior.
 - [ ] Add persistent reconnection tokens and server-side session recovery.
