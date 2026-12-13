@@ -45,11 +45,13 @@ export function createPreviewCharacter(): THREE.Group {
   for (const side of [-1, 1]) {
     const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.48, 4, 8), suit);
     leg.position.set(side * 0.17, 0.48, 0);
+    leg.name = side < 0 ? "leg-left" : "leg-right";
     leg.castShadow = true;
     character.add(leg);
 
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.48, 4, 8), suit);
     arm.position.set(side * 0.47, 1.35, 0);
+    arm.name = side < 0 ? "arm-left" : "arm-right";
     arm.rotation.z = side * -0.12;
     arm.castShadow = true;
     character.add(arm);
