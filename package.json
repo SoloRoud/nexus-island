@@ -1,0 +1,21 @@
+{
+  "name": "nexus-island",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "workspaces": [
+    "apps/web",
+    "apps/server",
+    "packages/game-core",
+    "packages/game-types",
+    "packages/game-config"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @nexus-island/web",
+    "build": "npm run build --workspace @nexus-island/web && npm run build --workspace @nexus-island/server",
+    "build:web": "npm run build --workspace @nexus-island/web",
+    "build:server": "npm run build --workspace @nexus-island/server",
+    "start:server": "npm run start --workspace @nexus-island/server"
+  }
+}
