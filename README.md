@@ -128,7 +128,7 @@ The repository's Pages source must be **GitHub Actions**.
 
 ## Server health
 
-The server health endpoint returns JSON at `http://localhost:2567/health` when running locally. CI compiles the browser and server, runs movement direction tests, starts the server and checks this endpoint.
+The server health endpoint returns JSON at `http://localhost:2567/health` when running locally. CI compiles the browser and server, runs six movement-direction regression tests, then starts the server and tests a real Colyseus room join, welcome/spawn, accepted transform snapshot and ping/pong.
 
 CI does not replace hands-on browser testing or deployment verification. Check keyboard behavior, pointer lock, collision, slopes, network latency and disconnect recovery on the intended browsers and devices.
 
