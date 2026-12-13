@@ -1,6 +1,28 @@
 # Changelog
 
-## 0.2.0 — 2026-12-13 · Playable prototype
+## 0.3.0 — 2026-12-13 · Multiplayer foundation
+### Added
+- Camera-relative movement helper with A/D strafe separated from mouse camera look.
+- Automated regression tests for left/right movement across camera yaw angles.
+- Colyseus browser SDK integration and `nexus_players` room.
+- Server-assigned player spawns, display-name sanitization and 16-player room capacity.
+- Server validation for transform values, world bounds and maximum travel distance.
+- 20 Hz accepted player snapshots and interpolated remote character avatars.
+- Server movement corrections and ping/pong latency measurement.
+- Optional server URL configuration, local environment example and Render Blueprint.
+
+### Verified in code
+- TypeScript and browser build will be checked by GitHub Actions.
+- Movement tests run from `npm run test:movement`.
+- Server health endpoint is included in the CI smoke test.
+
+### Not yet complete
+- Public server deployment and Pages variable configuration.
+- Two-client browser test and real latency measurement.
+- Full server-side Rapier collision simulation and persistent reconnection.
+- Battle Royale lobby, match lifecycle, AI and world gameplay systems.
+
+## 0.2.0 — 2026-12-13 · Playable exploration prototype
 ### Added
 - Rapier kinematic player controller and capsule collider.
 - Static collision shapes for the island terrain and important obstacles.
@@ -9,14 +31,6 @@
 - Simple character limb animation while moving.
 - Key rebinding, persistent browser controls and mouse sensitivity setting.
 - Gameplay HUD with grounded state, position, speed and settings.
-
-### Verified
-- GitHub Actions TypeScript check and web build.
-- GitHub Actions server build and HTTP health smoke test.
-
-### Still pending
-- Hands-on browser testing of controls, slopes, camera and performance on several devices.
-- Multiplayer, bots, inventory, items, construction and Battle Royale match systems.
 
 ## 0.1.0 — 2026-12-13 · Foundation
 ### Added
