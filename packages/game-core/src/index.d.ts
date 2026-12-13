@@ -7,3 +7,4 @@ export type GamePhase =
   | "prototype"
   | "multiplayer"
   | "battle-royale";
+export declare const PLAYER_ROOM_NAME: "nexus_players";
