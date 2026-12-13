@@ -5,46 +5,61 @@
 - npm.
 - A browser with WebGL 2 and pointer-lock support.
 
-## Install and run
+## Install
 ```bash
 npm install
-npm run dev
 ```
-Open the URL printed by Vite.
 
-## Build
-```bash
-npm run build
-```
-This runs the web TypeScript check and Vite build, then compiles the Node.js server.
+For local multiplayer, copy `.env.example` to `.env`. It points the browser client at `http://localhost:2567`.
 
 ## Start the server
 ```bash
+npm run build:server
 npm run start:server
 ```
-The health endpoint is `http://localhost:2567/health`. The room type `nexus_foundation` is only a connectivity foundation, not a match.
 
-## Phase 1 controls
-- Click **Enter the Island** to capture the mouse and start exploring.
-- **W / A / S / D** move relative to the camera.
-- **Space** jumps.
-- **Shift** sprints while held.
-- Mouse movement controls the third-person view while pointer lock is active.
-- Mouse wheel changes the follow-camera distance.
-- **Escape** releases the pointer and pauses exploration.
-- Open **Settings** from the menu to change graphics quality, mouse sensitivity or key bindings.
+The health endpoint is `http://localhost:2567/health`. The Colyseus player room is `nexus_players`; the minimal `nexus_foundation` room is retained for basic connectivity checks.
 
-Key bindings are stored in browser local storage. The player movement is simulated through Rapier's kinematic character controller with a fixed 1/60-second update.
+## Start the browser client
+In a second terminal:
+```bash
+npm run dev
+```
 
-## GitHub Pages
-Pushes to `main` trigger the Pages workflow. The site base path is `/nexus-island/`. The GitHub Pages source must be set to **GitHub Actions** in repository Settings → Pages.
+Click **Enter the Island** to play. Use two browser windows or two separate devices pointed at the same running server to see remote player avatars.
 
-The browser client can be hosted on Pages. The Colyseus server needs a separate Node.js host; Pages cannot run it.
+## Controls
+- **W / S** move forward/backward relative to the camera.
+- **A / D** strafe left/right. They never rotate the camera.
+- Mouse movement changes only camera yaw/pitch while pointer lock is active.
+- **Space** jumps, **Shift** sprints, **Escape** releases the pointer and pauses.
+- Open **Settings** to rebind keys or change mouse sensitivity.
 
-## Diagnostics and verification
-The browser HUD displays engine state, Rapier self-test result, FPS, grounded state, player coordinates and speed. CI performs a TypeScript check, builds the browser and server, starts the server and checks its `/health` endpoint.
+Key bindings are stored in browser local storage. Local movement uses Rapier's kinematic controller with a fixed 1/60-second update.
 
-CI does not replace hands-on browser testing. Check movement, collision, slopes, pointer-lock behavior, camera occlusion and performance on the intended browsers and hardware.
+## Multiplayer protocol
+The browser joins `nexus_players`, requests a welcome/snapshot, then sends a compact position and orientation update every 50 ms while exploring. The room validates finite values, world bounds and movement distance, then broadcasts accepted snapshots at 20 Hz. Remote models interpolate between snapshots.
 
-## Dependency updates
-Direct runtime and build dependencies are pinned to exact versions in application manifests. Review upstream release notes and run the complete CI workflow before updating the renderer, physics or networking framework.
+The current network stage is validated transform replication. The room does not yet simulate the full Rapier island collision world authoritatively, and it does not yet persist reconnection tokens. Do not treat this as production matchmaking.
+
+## Deploy the server
+A Render Blueprint is provided in `render.yaml`:
+- Create a Blueprint from the repository.
+- Wait for the Node service to build and start.
+- Verify its `/health` endpoint.
+- Copy its public base URL.
+- Add a GitHub Actions repository variable named `VITE_GAME_SERVER_URL` with that base URL.
+- Run the Pages deployment workflow again.
+
+The server's `CORS_ORIGIN` defaults in the Blueprint to `https://soloroud.github.io`. Adjust it if the frontend is hosted on another origin. GitHub Pages cannot host the Colyseus process.
+
+## Tests and builds
+```bash
+npm run test:movement
+npm run build
+```
+
+CI runs movement regression tests, checks TypeScript, builds both apps, starts the server and requests `/health`. Manual two-client network testing remains necessary.
+
+## Deployment
+The browser is published from `apps/web/dist` by GitHub Pages. The server must be hosted separately. Never place private tokens in `VITE_*` environment variables because those values are embedded into the public browser bundle.
