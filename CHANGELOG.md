@@ -11,10 +11,12 @@
 - Server movement corrections and ping/pong latency measurement.
 - Optional server URL configuration, local environment example and Render Blueprint.
 
-### Verified in code
-- TypeScript and browser build will be checked by GitHub Actions.
-- Movement tests run from `npm run test:movement`.
-- Server health endpoint is included in the CI smoke test.
+### Verified by GitHub Actions
+- Six movement direction regression tests pass, including A/D strafe after camera rotation.
+- Client TypeScript and Vite production build pass.
+- Server TypeScript build and HTTP `/health` smoke test pass.
+- Real Colyseus room smoke test passes: join, welcome/spawn, accepted position snapshot and ping/pong.
+- GitHub Pages build, artifact upload and deployment pass.
 
 ### Not yet complete
 - Public server deployment and Pages variable configuration.
