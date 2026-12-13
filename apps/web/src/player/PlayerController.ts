@@ -1,0 +1,231 @@
+import * as THREE from "three";
+import RAPIER from "@dimforge/rapier3d-compat";
+import type { PhysicsSelfTestResult } from "@nexus-island/game-types";
+import type { IslandCollisionData } from "../world/createIsland";
+import { InputManager } from "./InputManager";
+import { runPhysicsSelfTest } from "../physics/selfTest";
+
+const FIXED_STEP = 1 / 60;
+const CAPSULE_HALF_HEIGHT = 0.75;
+const CAPSULE_RADIUS = 0.38;
+const CAPSULE_BOTTOM_OFFSET = CAPSULE_HALF_HEIGHT + CAPSULE_RADIUS;
+
+export class PlayerController {
+  readonly physicsTest: PhysicsSelfTestResult;
+
+  private readonly world: RAPIER.World;
+  private readonly body: RAPIER.RigidBody;
+  private readonly collider: RAPIER.Collider;
+  private readonly characterController: RAPIER.KinematicCharacterController;
+  private readonly spawn = new THREE.Vector3();
+  private readonly cameraTarget = new THREE.Vector3();
+  private readonly leftArm: THREE.Object3D | null;
+  private readonly rightArm: THREE.Object3D | null;
+  private readonly leftLeg: THREE.Object3D | null;
+  private readonly rightLeg: THREE.Object3D | null;
+
+  private accumulator = 0;
+  private verticalVelocity = 0;
+  private grounded = false;
+  private horizontalSpeed = 0;
+  private animationTime = 0;
+
+  private constructor(
+    private readonly character: THREE.Group,
+    world: RAPIER.World,
+    body: RAPIER.RigidBody,
+    collider: RAPIER.Collider,
+    characterController: RAPIER.KinematicCharacterController,
+    physicsTest: PhysicsSelfTestResult
+  ) {
+    this.world = world;
+    this.body = body;
+    this.collider = collider;
+    this.characterController = characterController;
+    this.physicsTest = physicsTest;
+    this.leftArm = character.getObjectByName("arm-left") ?? null;
+    this.rightArm = character.getObjectByName("arm-right") ?? null;
+    this.leftLeg = character.getObjectByName("leg-left") ?? null;
+    this.rightLeg = character.getObjectByName("leg-right") ?? null;
+    this.syncVisual();
+  }
+
+  static async create(
+    character: THREE.Group,
+    collision: IslandCollisionData
+  ): Promise<PlayerController> {
+    await RAPIER.init();
+    const physicsTest = await runPhysicsSelfTest();
+
+    const world = new RAPIER.World({ x: 0, y: -24, z: 0 });
+    world.timestep = FIXED_STEP;
+
+    const staticBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    const terrainCollider = RAPIER.ColliderDesc.trimesh(
+      collision.terrainVertices,
+      collision.terrainIndices
+    ).setFriction(0.9);
+    world.createCollider(terrainCollider, staticBody);
+
+    for (const box of collision.boxes) {
+      const descriptor = RAPIER.ColliderDesc
+        .cuboid(box.halfX, box.halfY, box.halfZ)
+        .setTranslation(box.x, box.y, box.z)
+        .setFriction(0.85);
+      world.createCollider(descriptor, staticBody);
+    }
+
+    for (const cylinder of collision.cylinders) {
+      const descriptor = RAPIER.ColliderDesc
+        .cylinder(cylinder.halfHeight, cylinder.radius)
+        .setTranslation(cylinder.x, cylinder.y, cylinder.z)
+        .setFriction(0.8);
+      world.createCollider(descriptor, staticBody);
+    }
+
+    const spawn = character.position.clone();
+    const bodyCenterY = spawn.y + CAPSULE_BOTTOM_OFFSET + 0.1;
+    const body = world.createRigidBody(
+      RAPIER.RigidBodyDesc
+        .kinematicPositionBased()
+        .setTranslation(spawn.x, bodyCenterY, spawn.z)
+    );
+    const collider = world.createCollider(
+      RAPIER.ColliderDesc
+        .capsule(CAPSULE_HALF_HEIGHT, CAPSULE_RADIUS)
+        .setFriction(0),
+      body
+    );
+
+    const characterController = world.createCharacterController(0.015);
+    characterController.setMaxSlopeClimbAngle(48 * Math.PI / 180);
+    characterController.setMinSlopeSlideAngle(62 * Math.PI / 180);
+    characterController.enableAutostep(0.34, 0.2, false);
+    characterController.enableSnapToGround(0.28);
+
+    world.step();
+
+    const controller = new PlayerController(
+      character,
+      world,
+      body,
+      collider,
+      characterController,
+      physicsTest
+    );
+    controller.spawn.copy(spawn);
+    return controller;
+  }
+
+  update(frameDelta: number, input: InputManager, yaw: number): void {
+    this.accumulator += Math.min(frameDelta, 0.1);
+
+    while (this.accumulator >= FIXED_STEP) {
+      this.fixedUpdate(input, yaw);
+      this.accumulator -= FIXED_STEP;
+    }
+
+    this.syncVisual();
+  }
+
+  getCameraTarget(target = this.cameraTarget): THREE.Vector3 {
+    const position = this.body.translation();
+    return target.set(position.x, position.y - CAPSULE_BOTTOM_OFFSET + 1.15, position.z);
+  }
+
+  getPosition(target = new THREE.Vector3()): THREE.Vector3 {
+    const position = this.body.translation();
+    return target.set(position.x, position.y - CAPSULE_BOTTOM_OFFSET, position.z);
+  }
+
+  isGrounded(): boolean {
+    return this.grounded;
+  }
+
+  getSpeed(): number {
+    return this.horizontalSpeed;
+  }
+
+  dispose(): void {
+    this.world.removeCharacterController(this.characterController);
+    this.world.free();
+  }
+
+  private fixedUpdate(input: InputManager, yaw: number): void {
+    const current = this.body.translation();
+
+    if (current.y < -15) {
+      this.body.setTranslation({
+        x: this.spawn.x,
+        y: this.spawn.y + CAPSULE_BOTTOM_OFFSET + 0.1,
+        z: this.spawn.z
+      }, true);
+      this.verticalVelocity = 0;
+      this.grounded = false;
+    }
+
+    const axes = input.getMovementAxes();
+    const movementLength = Math.hypot(axes.x, axes.forward);
+    let directionX = 0;
+    let directionZ = 0;
+
+    if (movementLength > 0.001) {
+      const moveX = axes.x / movementLength;
+      const moveForward = axes.forward / movementLength;
+      directionX = Math.sin(yaw) * moveForward + Math.cos(yaw) * moveX;
+      directionZ = Math.cos(yaw) * moveForward - Math.sin(yaw) * moveX;
+    }
+
+    const speed = input.isSprinting() ? 9.0 : 5.8;
+    this.horizontalSpeed = movementLength > 0.001 ? speed : 0;
+
+    if (this.grounded) {
+      if (input.consumeJumpRequest()) {
+        this.verticalVelocity = 8.3;
+        this.grounded = false;
+      } else {
+        this.verticalVelocity = -2.0;
+        input.consumeJumpRequest();
+      }
+    } else {
+      input.consumeJumpRequest();
+      this.verticalVelocity = Math.max(this.verticalVelocity - 24 * FIXED_STEP, -34);
+    }
+
+    this.characterController.computeColliderMovement(this.collider, {
+      x: directionX * speed * FIXED_STEP,
+      y: this.verticalVelocity * FIXED_STEP,
+      z: directionZ * speed * FIXED_STEP
+    });
+
+    const corrected = this.characterController.computedMovement();
+    this.body.setNextKinematicTranslation({
+      x: current.x + corrected.x,
+      y: current.y + corrected.y,
+      z: current.z + corrected.z
+    });
+
+    this.world.step();
+    this.grounded = this.characterController.computedGrounded();
+    this.animationTime += FIXED_STEP;
+    this.character.rotation.y = yaw;
+    this.animateLimbs(movementLength > 0.001);
+  }
+
+  private syncVisual(): void {
+    const position = this.body.translation();
+    this.character.position.set(
+      position.x,
+      position.y - CAPSULE_BOTTOM_OFFSET - 0.1,
+      position.z
+    );
+  }
+
+  private animateLimbs(moving: boolean): void {
+    const swing = moving ? Math.sin(this.animationTime * 10) * 0.48 : 0;
+    if (this.leftArm) this.leftArm.rotation.x = swing;
+    if (this.rightArm) this.rightArm.rotation.x = -swing;
+    if (this.leftLeg) this.leftLeg.rotation.x = -swing * 0.8;
+    if (this.rightLeg) this.rightLeg.rotation.x = swing * 0.8;
+  }
+}
