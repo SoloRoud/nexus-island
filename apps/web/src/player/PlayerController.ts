@@ -4,6 +4,7 @@ import type { PhysicsSelfTestResult } from "@nexus-island/game-types";
 import type { IslandCollisionData } from "../world/createIsland";
 import { InputManager } from "./InputManager";
 import { runPhysicsSelfTest } from "../physics/selfTest";
+import { cameraRelativeMovement } from "@nexus-island/game-core/movement";
 
 const FIXED_STEP = 1 / 60;
 const CAPSULE_HALF_HEIGHT = 0.75;
@@ -166,16 +167,9 @@ export class PlayerController {
     }
 
     const axes = input.getMovementAxes();
-    const movementLength = Math.hypot(axes.x, axes.forward);
-    let directionX = 0;
-    let directionZ = 0;
-
-    if (movementLength > 0.001) {
-      const moveX = axes.x / movementLength;
-      const moveForward = axes.forward / movementLength;
-      directionX = Math.sin(yaw) * moveForward + Math.cos(yaw) * moveX;
-      directionZ = Math.cos(yaw) * moveForward - Math.sin(yaw) * moveX;
-    }
+    const movementLength = Math.hypot(axes.strafe, axes.forward);
+    // Camera yaw is the only rotation input. A/D contributes a separate strafe axis.
+    const direction = cameraRelativeMovement(axes, yaw);
 
     const speed = input.isSprinting() ? 9.0 : 5.8;
     this.horizontalSpeed = movementLength > 0.001 ? speed : 0;
@@ -194,9 +188,9 @@ export class PlayerController {
     }
 
     this.characterController.computeColliderMovement(this.collider, {
-      x: directionX * speed * FIXED_STEP,
+      x: direction.x * speed * FIXED_STEP,
       y: this.verticalVelocity * FIXED_STEP,
-      z: directionZ * speed * FIXED_STEP
+      z: direction.z * speed * FIXED_STEP
     });
 
     const corrected = this.characterController.computedMovement();
