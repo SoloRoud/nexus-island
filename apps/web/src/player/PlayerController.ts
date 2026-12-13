@@ -62,8 +62,8 @@ export class PlayerController {
 
     const staticBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     const terrainCollider = RAPIER.ColliderDesc.trimesh(
-      collision.terrainVertices,
-      collision.terrainIndices
+      Float32Array.from(collision.terrainVertices),
+      Uint32Array.from(collision.terrainIndices)
     ).setFriction(0.9);
     world.createCollider(terrainCollider, staticBody);
 
