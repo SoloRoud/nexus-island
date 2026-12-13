@@ -2,18 +2,37 @@
 
 ## Principles
 - Browser client and authoritative server are separate deployable applications.
-- Rendering, camera, physics, world presentation and UI live in separate modules.
+- Rendering, camera, physics, world presentation, input and UI live in separate modules.
 - Shared contracts, constants and runtime configuration live in workspace packages.
 - The server will validate all important gameplay actions once multiplayer is introduced.
 - GitHub Pages publishes static client files only; it does not host Node.js or WebSockets.
 
 ## Client: apps/web
+
+### Engine and rendering
 - Vite serves the development client and builds the static site.
-- Three.js WebGLRenderer renders the island preview.
-- OrbitControls currently provides a preview camera; player-follow camera is Phase 1.
-- Rapier is initialized independently of render objects and tested with a falling body.
+- Three.js WebGLRenderer renders the island.
+- OrbitControls is used only for the initial scene preview.
 - Graphics profiles adjust pixel ratio and shadow quality.
-- The preview character is presentation only and has no gameplay controller or collider yet.
+- FPS telemetry is calculated from the render loop.
+
+### Player and input
+- `player/InputManager.ts` owns the current key map, pressed-key state and one-shot jump requests.
+- Key bindings can be reassigned in the HUD settings and are saved in browser local storage.
+- `player/PlayerController.ts` owns the Rapier world, kinematic capsule, fixed-step movement, gravity, jump, ground state, recovery and visual synchronization.
+- The character model is a separate Three.js group. It receives the simulated position and a simple limb swing; it is not itself the physics body.
+
+### World and physics
+- `world/createIsland.ts` creates the visual island and exports collision data for the terrain and static obstacles.
+- The terrain collision is a Rapier triangle mesh.
+- Buildings use cuboid colliders; trunks and the central Nexus structure use cylinder colliders.
+- The character controller uses Rapier move-and-slide, autostep, slope limits and snap-to-ground.
+- Physics updates use a fixed 1/60-second step. Gravity is supplied by the game controller because the character is kinematic.
+
+### Camera and UI
+- `camera/ThirdPersonCamera.ts` follows the player, reads yaw/pitch from pointer-locked mouse movement and raycasts against world meshes to keep the camera out of obstacles.
+- `ui/createHud.ts` owns the start/pause presentation, grounded indicator, position/speed display, graphics settings, key rebinding and sensitivity control.
+- The pointer is captured only after the user activates the Enter button. Escape releases it and returns to the pause/menu UI.
 
 ## Server: apps/server
 - Colyseus provides the future room and matchmaking boundary.
@@ -26,8 +45,5 @@
 - `game-types`: shared diagnostics and physics contracts.
 - `game-config`: runtime and quality settings.
 
-## Physics boundary
-Three.js meshes are presentation. Rapier rigid bodies and colliders belong to the simulation layer. The Phase 0 test creates a dynamic sphere above a fixed floor and verifies that it settles at a plausible height.
-
 ## Deployment
-The Pages workflow builds only `apps/web`. The server is built by CI and must be deployed to an independent Node.js-capable host. No private credentials or production server URLs are placed in the browser bundle.
+The Pages workflow builds only `apps/web`. The server is built and health-checked by CI and must be deployed to an independent Node.js-capable host. No private credentials or production server URLs are placed in the browser bundle.
