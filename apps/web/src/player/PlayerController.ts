@@ -139,6 +139,19 @@ export class PlayerController {
     return target.set(position.x, position.y - CAPSULE_BOTTOM_OFFSET, position.z);
   }
 
+  setServerPosition(x: number, y: number, z: number, yaw: number): void {
+    this.spawn.set(x, y, z);
+    this.body.setTranslation({
+      x,
+      y: y + CAPSULE_BOTTOM_OFFSET + 0.1,
+      z
+    }, true);
+    this.verticalVelocity = 0;
+    this.grounded = false;
+    this.character.rotation.y = yaw;
+    this.syncVisual();
+  }
+
   isGrounded(): boolean {
     return this.grounded;
   }
