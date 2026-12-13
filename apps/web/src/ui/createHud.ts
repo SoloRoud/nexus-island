@@ -53,7 +53,7 @@ export function createHud(
       <p class="intro-copy">Explore the island on foot. Run across the hills, climb the paths and discover the Nexus core.</p>
       <div class="phase-chip"><span class="live-dot"></span> PLAYABLE BUILD <b>0.2.0</b></div>
       <button id="enter-island" class="primary-button" type="button" disabled>INITIALISING PHYSICS...</button>
-      <p class="start-hint">CLICK TO ENTER · ESC TO PAUSE</p>
+      <p class="start-hint">WASD MOVE · A/D STRAFE · MOUSE LOOK · ESC PAUSE</p>
     </section>
 
     <section id="control-panel" class="control-panel">
@@ -123,7 +123,7 @@ export function createHud(
     </div>
 
     <footer class="bottom-bar">
-      <div><span class="bottom-kicker">CONTROLS</span><b id="bottom-primary">WASD TO MOVE</b><small id="bottom-secondary">SPACE TO JUMP · SHIFT TO SPRINT</small></div>
+      <div><span class="bottom-kicker">CONTROLS</span><b id="bottom-primary">WASD TO MOVE</b><small id="bottom-secondary">A/D STRAFE · MOUSE LOOK · SPACE JUMP · SHIFT SPRINT</small></div>
       <div class="bottom-center"><span class="status-pulse"></span> ENGINE&nbsp; <b id="footer-status">STARTING</b></div>
       <div class="build-label">NEXUS ISLAND <span>PHASE 1 · 0.2.0</span></div>
     </footer>
@@ -257,7 +257,7 @@ export function createHud(
       if (enterButton && !playing) enterButton.textContent = "RESUME EXPLORING  →";
       if (bottomPrimary) bottomPrimary.textContent = playing ? "WASD TO MOVE" : "WASD TO MOVE";
       if (bottomSecondary) bottomSecondary.textContent = playing
-        ? "SPACE JUMP · SHIFT SPRINT · MOUSE LOOK · ESC PAUSE"
+        ? "A/D STRAFE · MOUSE LOOK · SPACE JUMP · SHIFT SPRINT · ESC PAUSE"
         : "SPACE TO JUMP · SHIFT TO SPRINT";
       if (footerElement && playing) footerElement.textContent = "EXPLORING";
     },
