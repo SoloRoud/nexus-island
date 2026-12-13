@@ -10,7 +10,8 @@
 - [x] Colyseus server shell, foundation room and health endpoint.
 - [x] CI build and server health smoke test verified.
 - [x] GitHub Actions workflows added.
-- [ ] Enable GitHub Pages in repository settings and verify the published URL.
+- [x] GitHub Pages source selected as GitHub Actions (user confirmed).
+- [ ] Verify the published URL and inspect the scene in a real browser.
 - [ ] Verify the preview in a real browser across target devices.
 
 ## Phase 1 — Playable prototype
