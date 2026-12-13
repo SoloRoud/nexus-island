@@ -22,6 +22,8 @@ jobs:
           node-version: 24
       - name: Install dependencies
         run: npm install
+      - name: Verify movement controls
+        run: npm run test:movement
       - name: Build web and server
         run: npm run build
       - name: Smoke test server health endpoint
