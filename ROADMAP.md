@@ -8,8 +8,10 @@
 - [x] Island preview and provisional character.
 - [x] Initial UI, quality profiles and FPS telemetry.
 - [x] Colyseus server shell, foundation room and health endpoint.
-- [x] CI and GitHub Pages workflows.
-- [ ] Verify successful GitHub Actions and published Pages URL.
+- [x] CI build and server health smoke test verified.
+- [x] GitHub Actions workflows added.
+- [ ] Enable GitHub Pages in repository settings and verify the published URL.
+- [ ] Verify the preview in a real browser across target devices.
 
 ## Phase 1 — Playable prototype
 - [ ] Third-person character controller, movement and ground detection.
