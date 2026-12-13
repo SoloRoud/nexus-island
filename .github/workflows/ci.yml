@@ -45,3 +45,5 @@ jobs:
           done
           cat /tmp/nexus-island-server.log
           exit 1
+      - name: Smoke test Colyseus room connection
+        run: node apps/web/tests/colyseus-room-smoke.mjs
