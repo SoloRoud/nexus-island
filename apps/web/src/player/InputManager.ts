@@ -44,9 +44,10 @@ export class InputManager {
     return this.pressed.has(this.bindings[action]);
   }
 
-  getMovementAxes(): { x: number; forward: number } {
+  getMovementAxes(): { strafe: number; forward: number } {
     return {
-      x: Number(this.isDown("right")) - Number(this.isDown("left")),
+      // A/D are lateral movement only. They never alter the camera yaw.
+      strafe: Number(this.isDown("right")) - Number(this.isDown("left")),
       forward: Number(this.isDown("forward")) - Number(this.isDown("backward"))
     };
   }
