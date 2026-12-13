@@ -7,11 +7,10 @@
 - [x] Rapier initialization and physics self-test.
 - [x] Island preview and provisional character.
 - [x] Initial UI, quality profiles and FPS telemetry.
-- [x] Colyseus server shell, foundation room and health endpoint.
-- [x] CI build and server health smoke test.
-- [x] GitHub Pages deployment source configured and initial preview opened by the project owner.
+- [x] Colyseus server shell, health endpoint and GitHub Pages workflow.
+- [x] Initial scene published and inspected by the project owner.
 
-## Phase 1 — Playable prototype
+## Phase 1 — Playable exploration prototype
 - [x] Third-person capsule character controller using Rapier.
 - [x] WASD movement relative to camera, jumping, sprinting and gravity.
 - [x] Ground detection, slope handling, autostep and fall recovery.
@@ -19,21 +18,32 @@
 - [x] Follow camera with mouse look, zoom and obstacle avoidance.
 - [x] Configurable keyboard bindings and mouse sensitivity.
 - [x] HUD with grounded state, coordinates, speed and engine diagnostics.
-- [ ] Hands-on browser verification of movement, jumping and camera behavior on target devices.
+- [x] Separate mouse-look from A/D strafe logic and add regression tests.
+- [ ] Hands-on browser verification of controls and camera behavior on target devices.
 - [ ] Further performance profiling and collision tuning.
 
-## Phase 2 — Multiplayer
-- [ ] Hosted Colyseus connection and rooms.
-- [ ] Server-owned player state and input validation.
-- [ ] Synchronization, interpolation and reconnection.
-- [ ] Network diagnostics and failure handling.
+## Phase 2 — Multiplayer foundation
+- [x] Colyseus `nexus_players` room with a 16-player limit.
+- [x] Client SDK connection and room join/sync messages.
+- [x] Server-assigned spawn positions and sanitized display names.
+- [x] Validate transforms, world bounds and maximum movement distance.
+- [x] Broadcast accepted player snapshots at 20 Hz.
+- [x] Render remote avatars with interpolation.
+- [x] Handle server movement corrections and disconnect state.
+- [x] Add latency ping/pong measurement.
+- [x] Add local environment example and Render deployment Blueprint.
+- [ ] Deploy the Node server to a public host and set `VITE_GAME_SERVER_URL` in GitHub Actions variables.
+- [ ] Browser-test with two separate clients and verify latency, disconnect and reconnection behavior.
+- [ ] Add persistent reconnection tokens and server-side session recovery.
 
-## Phase 3 — Battle Royale
+## Phase 3 — Battle Royale session loop
 - [ ] Lobby and match lifecycle.
-- [ ] Drop sequence, landing and safe-zone simulation.
-- [ ] Collectibles, inventory and match results.
+- [ ] Ready state and match start.
+- [ ] Drop sequence and landing.
+- [ ] Safe-zone simulation and match results.
 
-## Phase 4 — Construction and world
+## Phase 4 — World interaction and building
+- [ ] Collectible items and inventory.
 - [ ] Modular building placement and server validation.
 - [ ] Selective world changes and persistence.
 - [ ] Sector streaming, regions and points of interest.
@@ -48,8 +58,8 @@
 - [ ] Cosmetic collections and rewards.
 
 ## Phase 7 — Expansion
-- [ ] More participants after load tests.
+- [ ] Increase player counts only after load tests.
 - [ ] Additional maps, modes, events and seasonal content.
 - [ ] Advanced profiling and optimization.
 
-A checked item indicates code exists; it does not replace browser, load or production verification.
+A checked item means code exists and has passed the stated automated checks; it does not replace real-browser or production verification.
