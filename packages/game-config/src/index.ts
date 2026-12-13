@@ -1,6 +1,6 @@
 export const GAME_CONFIG = {
   title: "NEXUS ISLAND",
-  version: "0.1.0",
+  version: "0.2.0",
   server: { defaultPort: 2567, healthPath: "/health" },
   rendering: { targetFrameRate: 60, maxDeltaSeconds: 0.05 }
 } as const;
