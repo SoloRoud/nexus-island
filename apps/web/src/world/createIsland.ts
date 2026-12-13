@@ -300,7 +300,7 @@ export function createIsland(): {
   addNexusLandmark(group, collision);
 
   const character = createPreviewCharacter();
-  character.position.set(8, terrainHeight(8, 7) + 0.1, 7);
+  character.position.set(8, terrainHeight(8, 7) - 0.1, 7);
   group.add(character);
 
   return { group, character, collision };
