@@ -58,6 +58,10 @@ export class DropPlaneView {
   dispose():void{
     this.scene.remove(this.group,this.safeRing);
     this.group.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
-    this.materials.forEach(m=>m.dispose());this.safeRing.geometry.dispose();this.safeRing.material.dispose();
+    this.materials.forEach(m=>m.dispose());
+    this.safeRing.geometry.dispose();
+    const ringMaterial=this.safeRing.material;
+    if(Array.isArray(ringMaterial))ringMaterial.forEach(material=>material.dispose());
+    else ringMaterial.dispose();
   }
 }
