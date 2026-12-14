@@ -43,3 +43,21 @@
 - Colyseus server foundation with a ping/pong room and HTTP health endpoint.
 - GitHub Actions build verification and GitHub Pages deployment.
 - Architecture, development and roadmap documentation.
+
+
+## 0.4.0 — 2026-12-14 · Battle Royale session loop
+### Added
+- Server-owned match lifecycle, ready-up, minimum-player guard and launch countdown.
+- Timed transport route and independent player drop requests.
+- Falling and landing state transitions.
+- Server-timed safe-zone shrink and storm damage, with health and shield.
+- Server-validated collectible medkits and shield cells with limited inventory and consumable use.
+- Multi-player winner and match-complete event.
+- Three-dimensional transport, safe-zone boundary, loot pickups and Battle Royale HUD.
+- Regression tests for aircraft route interpolation and safe-zone radius.
+
+### Known scope boundaries
+- 16-player room capacity; no 100-player load test.
+- Player Rapier movement is client-simulated and server-validated, not server-simulated.
+- No bots, matchmaking queue, persistent accounts, weapons or building in this phase.
+- Two-client browser acceptance remains required.
