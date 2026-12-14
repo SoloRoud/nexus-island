@@ -37,6 +37,12 @@
 - [ ] Browser-test with two separate clients and verify latency, disconnect and reconnection behavior.
 - [ ] Add persistent reconnection tokens and server-side session recovery.
 
+## Deployment status
+- [x] GitHub Pages workflow builds and publishes the browser client.
+- [x] Render Blueprint is committed for the separate Colyseus server.
+- [ ] Create the Render service in the connected Render account and obtain its public URL.
+- [ ] Set the GitHub Actions variable `VITE_GAME_SERVER_URL` to that public server URL and redeploy Pages.
+
 ## Phase 3 — Battle Royale session loop
 - [ ] Lobby and match lifecycle.
 - [ ] Ready state and match start.
