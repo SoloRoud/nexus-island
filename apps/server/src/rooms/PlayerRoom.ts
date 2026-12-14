@@ -1,4 +1,4 @@
-import { Room, type Client } from "colyseus";
+import { Room, ServerError, type Client } from "colyseus";
 import {
   calculatePlanePosition,
   calculateSafeZoneRadius
@@ -160,8 +160,7 @@ export class PlayerRoom extends Room {
 
   onJoin(client: Client, options: unknown): void {
     if (this.matchPhase !== "lobby") {
-      client.send("room-closed", { reason: "match-already-started" });
-      return;
+      throw new ServerError(409, "Match already started");
     }
 
     const index = this.players.size % SPAWNS.length;
@@ -465,7 +464,7 @@ export class PlayerRoom extends Room {
         player.y = 27.5;
         player.grounded = false;
         player.lastAcceptedAt = now;
-        const client = this.clients.getById(player.sessionId);
+        const client = this.clients.get(player.sessionId);
         client?.send("player-dropped", this.toSnapshot(player));
       }
 
