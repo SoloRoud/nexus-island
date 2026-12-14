@@ -12,6 +12,10 @@ import { MultiplayerClient, type MatchSnapshot, type PlayerLifeState } from "./n
 import { RemotePlayerView } from "./network/RemotePlayerView";
 import { DropPlaneView } from "./gameplay/DropPlaneView";
 import { LootView } from "./gameplay/LootView";
+import { GliderView } from "./gameplay/GliderView";
+import { ResourceNodeView } from "./gameplay/ResourceNodeView";
+import { BuildView } from "./gameplay/BuildView";
+import type { BuildType } from "./network/MultiplayerClient";
 import "./style.css";
 
 async function start(): Promise<void> {
@@ -68,6 +72,9 @@ async function start(): Promise<void> {
   const remotePlayers = new RemotePlayerView(scene);
   const transportView = new DropPlaneView(scene);
   const lootView = new LootView(scene);
+  const gliderView = new GliderView(scene);
+  const resourceView = new ResourceNodeView(scene);
+  const buildView = new BuildView(scene);
   const playerPosition = new THREE.Vector3();
   const cameraTarget = new THREE.Vector3();
   const multiplayerServerUrl = (import.meta.env.VITE_GAME_SERVER_URL ?? "").trim();
@@ -79,6 +86,10 @@ async function start(): Promise<void> {
   let multiplayer: MultiplayerClient | null = null;
   let matchState: MatchSnapshot | null = null;
   let localLifeState: PlayerLifeState = "lobby";
+  let glidingActive = false;
+  let buildMode = false;
+  let selectedBuildType: BuildType = "wall";
+  let buildYaw = 0;
   let elapsedSeconds = 0;
 
   const hud = createHud(
@@ -104,6 +115,8 @@ async function start(): Promise<void> {
   hud.setPlayerReady(false);
   hud.setMultiplayerStatus(multiplayerServerUrl ? "CONNECTING" : "SOLO · NO SERVER URL");
   hud.setInventory([], 100, 0);
+  hud.setMaterials(0,0,0);
+  hud.setBuildStatus(false,"wall",0);
   hud.setMatchStatus("LOBBY", "CONNECTING TO MATCH SERVICE");
 
   document.addEventListener("pointerlockchange", () => {
@@ -128,6 +141,34 @@ async function start(): Promise<void> {
     event.preventDefault();
     followCamera.handleWheel(event);
   }, { passive: false });
+
+  window.addEventListener("keydown", (event) => {
+    if (!isPlaying || event.repeat || !playerController) return;
+    if (event.code === "KeyB" && localLifeState === "landed" && matchState?.phase === "active") {
+      buildMode = !buildMode;
+      if (buildMode) buildYaw = Math.round(followCamera.getYaw() / (Math.PI/2)) * (Math.PI/2);
+      hud.setBuildStatus(buildMode,selectedBuildType,buildYaw);
+      event.preventDefault();
+    } else if (buildMode && event.code === "Digit1") {
+      selectedBuildType="wall";hud.setBuildStatus(true,selectedBuildType,buildYaw);event.preventDefault();
+    } else if (buildMode && event.code === "Digit2") {
+      selectedBuildType="floor";hud.setBuildStatus(true,selectedBuildType,buildYaw);event.preventDefault();
+    } else if (buildMode && event.code === "Digit3") {
+      selectedBuildType="ramp";hud.setBuildStatus(true,selectedBuildType,buildYaw);event.preventDefault();
+    } else if (buildMode && event.code === "KeyR") {
+      buildYaw+=Math.PI/2;hud.setBuildStatus(true,selectedBuildType,buildYaw);event.preventDefault();
+    }
+  });
+
+  renderer.domElement.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !isPlaying || !buildMode || !playerController ||
+        !multiplayer?.connected || matchState?.phase !== "active" || localLifeState !== "landed") return;
+    event.preventDefault();
+    const position=playerController.getPosition(playerPosition);
+    const x=position.x+Math.sin(followCamera.getYaw())*4.5;
+    const z=position.z+Math.cos(followCamera.getYaw())*4.5;
+    multiplayer.placeBuild(selectedBuildType,x,z,buildYaw);
+  });
 
   window.addEventListener("nexus-reset-camera", () => {
     camera.position.set(75, 58, 88);
@@ -181,30 +222,47 @@ async function start(): Promise<void> {
 
     if (isPlaying && playerController) {
       const isOnTransport = matchState?.phase === "drop" && localLifeState === "plane";
+      const isFalling = localLifeState === "falling";
       const isMatchFinished = matchState?.phase === "finished" || localLifeState === "eliminated";
 
       if (isOnTransport) {
         if (input.consumeJumpRequest()) multiplayer?.requestDrop();
+      } else if (isFalling && !isMatchFinished) {
+        if (input.consumeJumpRequest()) {
+          glidingActive = !glidingActive;
+          playerController.setGliding(glidingActive);
+        }
+        playerController.update(delta,input,followCamera.getYaw());
+        hud.setMatchStatus("DESCENT",glidingActive?"PARAGLIDER OPEN · SPACE TO FOLD":"FREEFALL · SPACE TO GLIDE");
       } else if (!isMatchFinished) {
-        playerController.update(delta, input, followCamera.getYaw());
+        glidingActive=false;
+        playerController.setGliding(false);
+        playerController.update(delta,input,followCamera.getYaw());
       } else {
         input.consumeJumpRequest();
+        glidingActive=false;
+        playerController.setGliding(false);
       }
 
       const position = playerController.getPosition(playerPosition);
       if (matchState?.phase === "active" && localLifeState === "landed") {
         if (input.consumeInteractRequest()) {
-          const nearest = lootView.nearest(position);
-          if (nearest) multiplayer?.collectItem(nearest.id);
+          const resource=resourceView.nearest(position);
+          const nearestLoot=lootView.nearest(position);
+          if (resource) multiplayer?.harvestResource(resource.id);
+          else if (nearestLoot) multiplayer?.collectItem(nearestLoot.id);
         }
         if (input.consumeUseItemRequest()) multiplayer?.useItem();
-        const nearest = lootView.nearest(position);
-        hud.setLootPrompt(nearest ? "E  ·  COLLECT " + nearest.name : "");
+        const resource=resourceView.nearest(position);
+        const nearestLoot=lootView.nearest(position);
+        hud.setLootPrompt(resource?"E  ·  HARVEST "+resource.type.toUpperCase():
+          nearestLoot?"E  ·  COLLECT "+nearestLoot.name:"");
       } else {
-        input.consumeInteractRequest();
-        input.consumeUseItemRequest();
-        hud.setLootPrompt("");
+        input.consumeInteractRequest();input.consumeUseItemRequest();hud.setLootPrompt("");
       }
+      if(localLifeState!=="landed")buildMode=false;
+      hud.setBuildStatus(buildMode,selectedBuildType,buildYaw);
+      gliderView.update(position,followCamera.getYaw(),isFalling&&playerController.getGliding());
 
       followCamera.update(
         playerController.getCameraTarget(cameraTarget),
@@ -224,7 +282,8 @@ async function start(): Promise<void> {
             y: position.y,
             z: position.z,
             yaw: followCamera.getYaw(),
-            grounded: playerController.isGrounded()
+            grounded: playerController.isGrounded(),
+            gliding: playerController.getGliding()
           });
           networkSendAccumulator = 0;
         }
@@ -285,6 +344,7 @@ async function start(): Promise<void> {
           welcome.inventory.health,
           welcome.inventory.shield
         );
+        hud.setMaterials(welcome.inventory.materials.wood,welcome.inventory.materials.stone,welcome.inventory.materials.metal);
         if (wantsToStartMatch && network.connected) network.readyUp();
       };
       network.onPlayersSnapshot = (players) => {
@@ -300,19 +360,32 @@ async function start(): Promise<void> {
         matchState = state;
         describeMatch(state);
         lootView.setItems(state.loot);
+        resourceView.setNodes(state.resources);
+        buildView.setPieces(state.buildPieces);
+        controller.setBuildPieces(state.buildPieces);
+      };
+      network.onResourcesUpdated = (nodes) => resourceView.setNodes(nodes);
+      network.onBuildPiecesUpdated = (pieces) => {
+        buildView.setPieces(pieces);
+        controller.setBuildPieces(pieces);
       };
       network.onPlayerDropped = (player) => {
         localLifeState = player.lifeState;
-        controller.setServerPosition(player.x, player.y, player.z, player.yaw);
+        glidingActive=false;
+        controller.setServerPosition(player.x,player.y,player.z,player.yaw);
+        controller.setGliding(false);
         input.clear();
       };
       network.onPlayerLanded = (player) => {
-        localLifeState = player.lifeState;
+        localLifeState=player.lifeState;
+        glidingActive=false;
+        controller.setGliding(false);
         controller.setRespawnPoint();
-        hud.setMatchStatus("LANDED", "EXPLORE AND COLLECT SUPPLIES");
+        hud.setMatchStatus("LANDED","EXPLORE, HARVEST AND BUILD");
       };
       network.onInventoryUpdated = (inventory) => {
-        hud.setInventory(inventory.items, inventory.health, inventory.shield);
+        hud.setInventory(inventory.items,inventory.health,inventory.shield);
+        hud.setMaterials(inventory.materials.wood,inventory.materials.stone,inventory.materials.metal);
       };
       network.onLootUpdated = (items) => lootView.setItems(items);
       network.onMatchEvent = (message) => {
@@ -362,6 +435,9 @@ async function start(): Promise<void> {
     remotePlayers.dispose();
     transportView.dispose();
     lootView.dispose();
+    gliderView.dispose();
+    resourceView.dispose();
+    buildView.dispose();
     playerController?.dispose();
     renderer.dispose();
   });
