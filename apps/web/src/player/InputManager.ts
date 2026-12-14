@@ -4,7 +4,9 @@ export type ControlAction =
   | "left"
   | "right"
   | "jump"
-  | "sprint";
+  | "sprint"
+  | "interact"
+  | "useItem";
 
 export type ControlBindings = Record<ControlAction, string>;
 
@@ -14,16 +16,20 @@ const DEFAULT_BINDINGS: ControlBindings = {
   left: "KeyA",
   right: "KeyD",
   jump: "Space",
-  sprint: "ShiftLeft"
+  sprint: "ShiftLeft",
+  interact: "KeyE",
+  useItem: "KeyQ"
 };
 
-const STORAGE_KEY = "nexus-island.controls.v1";
+const STORAGE_KEY = "nexus-island.controls.v2";
 const RESERVED_CODES = new Set(["Escape", "Tab", "F1", "F5", "F11", "F12"]);
 
 export class InputManager {
   private bindings: ControlBindings = { ...DEFAULT_BINDINGS };
   private readonly pressed = new Set<string>();
   private jumpQueued = false;
+  private interactQueued = false;
+  private useItemQueued = false;
   private pendingRebind: ControlAction | null = null;
 
   onBindingsChanged?: (bindings: ControlBindings) => void;
@@ -46,7 +52,6 @@ export class InputManager {
 
   getMovementAxes(): { strafe: number; forward: number } {
     return {
-      // A/D are lateral movement only. They never alter the camera yaw.
       strafe: Number(this.isDown("right")) - Number(this.isDown("left")),
       forward: Number(this.isDown("forward")) - Number(this.isDown("backward"))
     };
@@ -55,6 +60,18 @@ export class InputManager {
   consumeJumpRequest(): boolean {
     const queued = this.jumpQueued;
     this.jumpQueued = false;
+    return queued;
+  }
+
+  consumeInteractRequest(): boolean {
+    const queued = this.interactQueued;
+    this.interactQueued = false;
+    return queued;
+  }
+
+  consumeUseItemRequest(): boolean {
+    const queued = this.useItemQueued;
+    this.useItemQueued = false;
     return queued;
   }
 
@@ -78,6 +95,8 @@ export class InputManager {
   clear = (): void => {
     this.pressed.clear();
     this.jumpQueued = false;
+    this.interactQueued = false;
+    this.useItemQueued = false;
   };
 
   dispose(): void {
@@ -119,9 +138,7 @@ export class InputManager {
     }
 
     const target = event.target;
-    if (target instanceof HTMLElement && target.matches("input, select, textarea")) {
-      return;
-    }
+    if (target instanceof HTMLElement && target.matches("input, select, textarea")) return;
 
     const action = (Object.entries(this.bindings) as [ControlAction, string][])
       .find(([, code]) => code === event.code)?.[0];
@@ -129,7 +146,11 @@ export class InputManager {
     if (!action) return;
     event.preventDefault();
 
-    if (action === "jump" && !event.repeat) this.jumpQueued = true;
+    if (!event.repeat) {
+      if (action === "jump") this.jumpQueued = true;
+      if (action === "interact") this.interactQueued = true;
+      if (action === "useItem") this.useItemQueued = true;
+    }
     this.pressed.add(event.code);
   };
 
