@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { yawFromMouseMovement } from "@nexus-island/game-core/movement";
 
 export class ThirdPersonCamera {
   private yaw = 0.22;
@@ -23,9 +24,8 @@ export class ThirdPersonCamera {
   }
 
   handleMouseMove(event: MouseEvent): void {
-    const factor = 0.0022 * this.sensitivity;
-    this.yaw += event.movementX * factor;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - event.movementY * factor, -0.12, 0.68);
+    this.yaw = yawFromMouseMovement(this.yaw, event.movementX, this.sensitivity);
+    this.pitch = THREE.MathUtils.clamp(this.pitch - event.movementY * 0.0022 * this.sensitivity, -0.12, 0.68);
   }
 
   handleWheel(event: WheelEvent): void {
