@@ -14,6 +14,8 @@ export interface HudApi {
   setMatchStatus(phase: string, detail: string, eventMessage?: string): void;
   setInventory(items: string[], health: number, shield: number): void;
   setLootPrompt(message: string): void;
+  setMaterials(wood:number,stone:number,metal:number):void;
+  setBuildStatus(active:boolean,type:string,rotation:number):void;
 }
 
 const ACTIONS: { id: ControlAction; label: string }[] = [
@@ -97,8 +99,10 @@ export function createHud(
         <div class="vital-track shield-track"><i id="shield-bar"></i></div>
         <div class="inventory-heading">INVENTORY <small>Q · USE FIRST</small></div>
         <div id="inventory-items" class="inventory-items">EMPTY</div>
+        <div id="material-counts" class="material-counts">WOOD 0 · STONE 0 · METAL 0</div>
       </section>
       <div id="loot-prompt" class="loot-prompt" hidden></div>
+      <section id="build-status" class="build-status">BUILD OFF · B TO TOGGLE · 1 WALL · 2 FLOOR · 3 RAMP · R ROTATE</section>
       <div class="coordinates">
         <span>PLAYER POSITION</span>
         <strong id="player-position">X 0 · Y 0 · Z 0</strong>
@@ -252,6 +256,8 @@ export function createHud(
   const healthBar = host.querySelector<HTMLElement>("#health-bar");
   const shieldBar = host.querySelector<HTMLElement>("#shield-bar");
   const lootPrompt = host.querySelector<HTMLElement>("#loot-prompt");
+  const materialCounts = host.querySelector<HTMLElement>("#material-counts");
+  const buildStatus = host.querySelector<HTMLElement>("#build-status");
   const bottomPrimary = host.querySelector<HTMLElement>("#bottom-primary");
   const bottomSecondary = host.querySelector<HTMLElement>("#bottom-secondary");
 
@@ -327,6 +333,16 @@ export function createHud(
       if (!lootPrompt) return;
       lootPrompt.textContent = message;
       lootPrompt.hidden = !message;
+    },
+    setMaterials(wood,stone,metal) {
+      if(materialCounts)materialCounts.textContent=`WOOD ${wood} · STONE ${stone} · METAL ${metal}`;
+    },
+    setBuildStatus(active,type,rotation) {
+      if(!buildStatus)return;
+      buildStatus.textContent=active
+        ? `BUILD ${type.toUpperCase()} · R TO ROTATE (${Math.round(rotation*180/Math.PI)}°) · CLICK TO PLACE · B TO EXIT`
+        : "BUILD OFF · B TO TOGGLE · 1 WALL · 2 FLOOR · 3 RAMP · R ROTATE";
+      buildStatus.classList.toggle("build-active",active);
     }
   };
 }
