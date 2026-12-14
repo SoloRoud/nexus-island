@@ -26,6 +26,8 @@ jobs:
         run: npm run test:movement
       - name: Build web and server
         run: npm run build
+      - name: Verify Battle Royale match logic
+        run: npm run test:match
       - name: Smoke test server and Colyseus room
         shell: bash
         run: |
