@@ -7,6 +7,7 @@ interface RemoteAvatar {
   target: THREE.Vector3;
   targetYaw: number;
   name: string;
+  glider: THREE.Group;
 }
 
 export class RemotePlayerView {
@@ -30,13 +31,16 @@ export class RemotePlayerView {
         model.name = `Remote player · ${snapshot.name}`;
         model.scale.setScalar(0.96);
         model.position.set(snapshot.x, snapshot.y, snapshot.z);
-        this.scene.add(model);
-
+        const glider = new THREE.Group();
+        const canopy = new THREE.Mesh(
+          new THREE.SphereGeometry(2.45,20,10,0,Math.PI*2,0,Math.PI/2),
+          new THREE.MeshStandardMaterial({color:0x65bdf3,side:THREE.DoubleSide,roughness:0.55})
+        );
+        canopy.scale.set(1.2,0.62,0.72);canopy.position.y=4.1;glider.add(canopy);
+        glider.visible=false;model.add(glider);this.scene.add(model);
         avatar = {
-          model,
-          target: new THREE.Vector3(snapshot.x, snapshot.y, snapshot.z),
-          targetYaw: snapshot.yaw,
-          name: snapshot.name
+          model,target:new THREE.Vector3(snapshot.x,snapshot.y,snapshot.z),
+          targetYaw:snapshot.yaw,name:snapshot.name,glider
         };
         this.avatars.set(snapshot.sessionId, avatar);
       }
@@ -44,6 +48,7 @@ export class RemotePlayerView {
       avatar.target.set(snapshot.x, snapshot.y, snapshot.z);
       avatar.targetYaw = snapshot.yaw;
       avatar.name = snapshot.name;
+      avatar.glider.visible = snapshot.gliding;
     }
 
     for (const [sessionId, avatar] of this.avatars) {
