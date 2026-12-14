@@ -61,3 +61,20 @@
 - Player Rapier movement is client-simulated and server-validated, not server-simulated.
 - No bots, matchmaking queue, persistent accounts, weapons or building in this phase.
 - Two-client browser acceptance remains required.
+
+
+## 0.5.0 — 2026-12-14 · Flight handling and world building
+### Added
+- Higher transport route and redesigned aircraft silhouette with fuselage, wings, tail and engines.
+- Deployable/foldable paraglider during freefall, reduced descent speed and stronger horizontal steering.
+- Glider state replication and remote-player canopy visuals.
+- Harvestable wood, stone and metal nodes with server-side distance and cooldown checks.
+- Material balances and HUD counters.
+- Server-validated wall, floor and ramp placement with snapped grid, rotation, resource costs and piece limits.
+- Resource/build views and local Rapier collision boxes.
+- Regression tests for build grid, rotation and placement range.
+
+### Remaining verification
+- Real browser test of freefall, glider feel and landing.
+- Multi-client resource harvesting and structure replication test.
+- Structure persistence, damage and upgrades remain future work.
