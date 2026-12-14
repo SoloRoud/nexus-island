@@ -44,10 +44,18 @@
 - [ ] Set the GitHub Actions variable `VITE_GAME_SERVER_URL` to that public server URL and redeploy Pages.
 
 ## Phase 3 — Battle Royale session loop
-- [ ] Lobby and match lifecycle.
-- [ ] Ready state and match start.
-- [ ] Drop sequence and landing.
-- [ ] Safe-zone simulation and match results.
+- [x] Lobby state, server-side ready state and guarded match countdown (minimum 2 players).
+- [x] Transport route and independent player drop requests.
+- [x] Falling/landing life-state transitions and landing checkpoint.
+- [x] Server-timed safe-zone radius and storm damage against health/shield.
+- [x] Server-validated loot collection, limited inventory and consumable use.
+- [x] Winner/result state for multi-player matches.
+- [x] Three-dimensional aircraft, safe-zone ring, loot pickups and match HUD.
+- [x] Automated regression tests for safe-zone math and aircraft route interpolation.
+- [ ] Browser acceptance with two or more live clients: ready, drop, land, collect, use item, storm damage and winner.
+- [ ] Tune match timing and safe-zone pacing from hands-on playtests.
+
+**Phase 3 scope note:** room capacity remains 16. Player movement is still client-simulated and server-validated, not fully server-simulated with Rapier. Bots and 100-player load testing belong to later phases.
 
 ## Phase 4 — World interaction and building
 - [ ] Collectible items and inventory.
