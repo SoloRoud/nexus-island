@@ -6,8 +6,11 @@ export function cameraRelativeMovement(input, yaw) {
 
   const forwardX = Math.sin(yaw);
   const forwardZ = Math.cos(yaw);
-  const rightX = Math.cos(yaw);
-  const rightZ = -Math.sin(yaw);
+
+  // The third-person camera looks toward +Z at yaw 0. In this view,
+  // screen-right is world -X, so D must use this basis vector.
+  const rightX = -Math.cos(yaw);
+  const rightZ = Math.sin(yaw);
 
   const normalizedForward = forward / Math.max(1, length);
   const normalizedStrafe = strafe / Math.max(1, length);
@@ -16,4 +19,13 @@ export function cameraRelativeMovement(input, yaw) {
     x: forwardX * normalizedForward + rightX * normalizedStrafe,
     z: forwardZ * normalizedForward + rightZ * normalizedStrafe
   };
+}
+
+export function yawFromMouseMovement(currentYaw, movementX, sensitivity = 1) {
+  const delta = Number.isFinite(movementX) ? movementX : 0;
+  const scale = Number.isFinite(sensitivity)
+    ? Math.max(0.5, Math.min(2.5, sensitivity))
+    : 1;
+  // Positive mouse movement is a turn to the player's screen-right.
+  return currentYaw - delta * 0.0022 * scale;
 }
