@@ -1,6 +1,6 @@
 {
   "name": "nexus-island",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -19,6 +19,7 @@
     "build:web": "npm run build --workspace @nexus-island/web",
     "build:server": "npm run build --workspace @nexus-island/server",
     "start:server": "npm run start --workspace @nexus-island/server",
-    "test:movement": "node --test tests/movement.test.js"
+    "test:movement": "node --test tests/movement.test.js",
+    "test:match": "node --test apps/server/tests/match-logic.test.mjs"
   }
 }
