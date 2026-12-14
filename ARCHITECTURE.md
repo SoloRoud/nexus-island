@@ -54,3 +54,22 @@ The room validates movement reports, but it does not yet run the full island's R
 
 ## Deployment
 The Pages workflow builds only the browser client. The Colyseus server is deployed independently using the included `render.yaml` blueprint or another Node.js-capable host. `VITE_GAME_SERVER_URL` is a public frontend configuration value, not a secret.
+
+
+## Battle Royale session loop (Phase 3)
+
+### Server-owned match state
+- `PlayerRoom` owns the lifecycle: `lobby → countdown → drop → active → finished`.
+- At least two connected explorers must ready up before the countdown begins. The room locks against late joins during the match countdown.
+- Each player tracks a life state (`lobby`, `plane`, `falling`, `landed`, `eliminated`), health, shield and a five-slot consumable inventory.
+- The transport route and safe-zone timing are based on the server clock. Shared helper functions in `apps/server/src/rooms/matchLogic.ts` make route and radius calculations deterministic and testable.
+- Drop requests, item collection and item use are server messages. The server checks item proximity, inventory capacity and life/match state before accepting them.
+- Storm damage is applied on the server; match results are broadcast when a multi-player match has a single surviving explorer.
+
+### Client presentation
+- `gameplay/DropPlaneView.ts` renders the transport and safe-zone boundary.
+- `gameplay/LootView.ts` renders pickups and supplies proximity prompts.
+- `MultiplayerClient` validates incoming match, player, loot and inventory messages before exposing typed callbacks to the game.
+- `ui/createHud.ts` displays match phase, ready count, health, shield, inventory and pickup prompts.
+
+The room still uses client-simulated Rapier movement with server-side transform validation. This is not yet a full authoritative physics simulation. The tested session capacity remains 16; bots, matchmaking queues, persistent accounts and 100-player load tests are not part of Phase 3.
