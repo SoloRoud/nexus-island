@@ -64,7 +64,7 @@ export class DropPlaneView {
     this.group.visible = false;
     this.scene.add(this.group);
 
-    const ringGeometry = new THREE.TorusGeometry(1, 0.16, 8, 128);
+    const ringGeometry = new THREE.TorusGeometry(1, 0.014, 8, 128);
     const ringMaterial = new THREE.MeshBasicMaterial({
       color: 0x65f3dc,
       transparent: true,
