@@ -11,6 +11,9 @@ export interface HudApi {
   setPlaying(playing: boolean): void;
   setGrounded(grounded: boolean): void;
   setPosition(x: number, y: number, z: number, speed: number): void;
+  setMatchStatus(phase: string, detail: string, eventMessage?: string): void;
+  setInventory(items: string[], health: number, shield: number): void;
+  setLootPrompt(message: string): void;
 }
 
 const ACTIONS: { id: ControlAction; label: string }[] = [
@@ -19,7 +22,9 @@ const ACTIONS: { id: ControlAction; label: string }[] = [
   { id: "left", label: "MOVE LEFT" },
   { id: "right", label: "MOVE RIGHT" },
   { id: "jump", label: "JUMP" },
-  { id: "sprint", label: "SPRINT" }
+  { id: "sprint", label: "SPRINT" },
+  { id: "interact", label: "COLLECT / INTERACT" },
+  { id: "useItem", label: "USE ITEM" }
 ];
 
 function formatKey(code: string): string {
@@ -49,12 +54,12 @@ export function createHud(
     <button id="settings-toggle" class="settings-toggle" type="button" aria-label="Open controls and settings">SETTINGS <span>⚙</span></button>
 
     <section id="intro-panel" class="intro-panel">
-      <p class="eyebrow">PHASE 1 / PLAYABLE PROTOTYPE</p>
+      <p class="eyebrow">PHASE 3 / BATTLE ROYALE</p>
       <h1>THE ISLAND<br><em>IS YOURS.</em></h1>
-      <p class="intro-copy">Explore the island on foot. Run across the hills, climb the paths and discover the Nexus core.</p>
-      <div class="phase-chip"><span class="live-dot"></span> PLAYABLE BUILD <b>0.2.0</b></div>
+      <p class="intro-copy">Drop from the transport, explore the island, collect supplies and stay inside the shrinking safe zone.</p>
+      <div class="phase-chip"><span class="live-dot"></span> BATTLE ROYALE BUILD <b>0.4.0</b></div>
       <button id="enter-island" class="primary-button" type="button" disabled>INITIALISING PHYSICS...</button>
-      <p class="start-hint">WASD MOVE · A/D STRAFE · MOUSE LOOK · ESC PAUSE</p>
+      <p class="start-hint">WASD MOVE · SPACE JUMP / DROP · E COLLECT · Q USE ITEM · ESC PAUSE</p>
     </section>
 
     <section id="control-panel" class="control-panel">
@@ -80,6 +85,20 @@ export function createHud(
     <section id="game-hud" class="game-hud" hidden>
       <div class="game-state"><span class="live-dot"></span><span id="ground-state">CHECKING GROUND</span></div>
       <div class="crosshair"><span></span><i></i></div>
+      <section id="match-banner" class="match-banner">
+        <span id="match-phase-label">LOBBY</span>
+        <strong id="match-phase-detail">WAITING FOR PLAYERS</strong>
+        <small id="match-event-message">READY UP TO START</small>
+      </section>
+      <section id="inventory-panel" class="inventory-panel">
+        <div class="vitals-row"><span>HEALTH</span><b id="health-value">100</b></div>
+        <div class="vital-track"><i id="health-bar"></i></div>
+        <div class="vitals-row"><span>SHIELD</span><b id="shield-value">0</b></div>
+        <div class="vital-track shield-track"><i id="shield-bar"></i></div>
+        <div class="inventory-heading">INVENTORY <small>Q · USE FIRST</small></div>
+        <div id="inventory-items" class="inventory-items">EMPTY</div>
+      </section>
+      <div id="loot-prompt" class="loot-prompt" hidden></div>
       <div class="coordinates">
         <span>PLAYER POSITION</span>
         <strong id="player-position">X 0 · Y 0 · Z 0</strong>
@@ -127,7 +146,7 @@ export function createHud(
     <footer class="bottom-bar">
       <div><span class="bottom-kicker">CONTROLS</span><b id="bottom-primary">WASD TO MOVE</b><small id="bottom-secondary">A/D STRAFE · MOUSE LOOK · SPACE JUMP · SHIFT SPRINT</small></div>
       <div class="bottom-center"><span class="status-pulse"></span> ENGINE&nbsp; <b id="footer-status">STARTING</b></div>
-      <div class="build-label">NEXUS ISLAND <span>PHASE 1 · 0.2.0</span></div>
+      <div class="build-label">NEXUS ISLAND <span>PHASE 3 · 0.4.0</span></div>
     </footer>
   `;
 
@@ -224,6 +243,15 @@ export function createHud(
   const groundState = host.querySelector<HTMLElement>("#ground-state");
   const positionElement = host.querySelector<HTMLElement>("#player-position");
   const speedElement = host.querySelector<HTMLElement>("#player-speed");
+  const matchPhaseLabel = host.querySelector<HTMLElement>("#match-phase-label");
+  const matchPhaseDetail = host.querySelector<HTMLElement>("#match-phase-detail");
+  const matchEventMessage = host.querySelector<HTMLElement>("#match-event-message");
+  const inventoryItems = host.querySelector<HTMLElement>("#inventory-items");
+  const healthValue = host.querySelector<HTMLElement>("#health-value");
+  const shieldValue = host.querySelector<HTMLElement>("#shield-value");
+  const healthBar = host.querySelector<HTMLElement>("#health-bar");
+  const shieldBar = host.querySelector<HTMLElement>("#shield-bar");
+  const lootPrompt = host.querySelector<HTMLElement>("#loot-prompt");
   const bottomPrimary = host.querySelector<HTMLElement>("#bottom-primary");
   const bottomSecondary = host.querySelector<HTMLElement>("#bottom-secondary");
 
@@ -277,6 +305,28 @@ export function createHud(
         positionElement.textContent = `X ${x.toFixed(1)} · Y ${y.toFixed(1)} · Z ${z.toFixed(1)}`;
       }
       if (speedElement) speedElement.textContent = `${speed.toFixed(1)} M/S`;
+    },
+    setMatchStatus(phase, detail, eventMessage = "") {
+      if (matchPhaseLabel) matchPhaseLabel.textContent = phase.toUpperCase();
+      if (matchPhaseDetail) matchPhaseDetail.textContent = detail.toUpperCase();
+      if (matchEventMessage && eventMessage) matchEventMessage.textContent = eventMessage.toUpperCase();
+    },
+    setInventory(items, health, shield) {
+      const safeHealth = Math.max(0, Math.min(100, health));
+      const safeShield = Math.max(0, Math.min(100, shield));
+      if (healthValue) healthValue.textContent = String(Math.round(safeHealth));
+      if (shieldValue) shieldValue.textContent = String(Math.round(safeShield));
+      if (healthBar) healthBar.style.width = safeHealth + "%";
+      if (shieldBar) shieldBar.style.width = safeShield + "%";
+      if (inventoryItems) {
+        const labels = items.map((item) => item === "medkit" ? "FIELD MEDKIT" : "SHIELD CELL");
+        inventoryItems.textContent = labels.length ? labels.join("  ·  ") : "EMPTY";
+      }
+    },
+    setLootPrompt(message) {
+      if (!lootPrompt) return;
+      lootPrompt.textContent = message;
+      lootPrompt.hidden = !message;
     }
   };
 }
