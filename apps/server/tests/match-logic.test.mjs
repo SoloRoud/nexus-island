@@ -32,7 +32,7 @@ test("build positions snap to the three metre grid",()=>{
   assert.equal(snapBuildCoordinate(-4.6),-6);
 });
 test("build rotation snaps to quarter turns",()=>{
-  assert.equal(snapBuildYaw(0.7),Math.PI/2);
+  assert.equal(snapBuildYaw(0.9),Math.PI/2);
   assert.equal(snapBuildYaw(2.8),Math.PI);
 });
 test("build placement range is bounded around the player",()=>{
