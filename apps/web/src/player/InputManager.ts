@@ -21,7 +21,7 @@ const DEFAULT_BINDINGS: ControlBindings = {
   useItem: "KeyQ"
 };
 
-const STORAGE_KEY = "nexus-island.controls.v2";
+const STORAGE_KEY = "nexus-island.controls.v3";
 const RESERVED_CODES = new Set(["Escape", "Tab", "F1", "F5", "F11", "F12"]);
 
 export class InputManager {
