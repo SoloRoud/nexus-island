@@ -149,7 +149,7 @@ async function start(): Promise<void> {
   let networkSendAccumulator = 0;
 
   const describeMatch = (state: MatchSnapshot): void => {
-    let title = state.phase;
+    let title: string = state.phase;
     let detail = state.eventMessage;
 
     if (state.phase === "lobby") {
