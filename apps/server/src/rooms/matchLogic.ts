@@ -39,3 +39,9 @@ export function calculatePlanePosition(
     yaw: Math.atan2(dx, dz)
   };
 }
+
+export function snapBuildCoordinate(value:number,gridSize=3):number{return Math.round(value/gridSize)*gridSize;}
+export function snapBuildYaw(yaw:number):number{return Math.round(yaw/(Math.PI/2))*(Math.PI/2);}
+export function isBuildPlacementInRange(px:number,pz:number,x:number,z:number,maxDistance=8.5):boolean{
+ return Math.hypot(px-x,pz-z)<=maxDistance;
+}
