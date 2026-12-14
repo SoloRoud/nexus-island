@@ -8,8 +8,10 @@ import { createIsland } from "./world/createIsland";
 import { createHud } from "./ui/createHud";
 import { InputManager } from "./player/InputManager";
 import { ThirdPersonCamera } from "./camera/ThirdPersonCamera";
-import { MultiplayerClient } from "./network/MultiplayerClient";
+import { MultiplayerClient, type MatchSnapshot, type PlayerLifeState } from "./network/MultiplayerClient";
 import { RemotePlayerView } from "./network/RemotePlayerView";
+import { DropPlaneView } from "./gameplay/DropPlaneView";
+import { LootView } from "./gameplay/LootView";
 import "./style.css";
 
 async function start(): Promise<void> {
@@ -64,14 +66,20 @@ async function start(): Promise<void> {
   const input = new InputManager();
   const followCamera = new ThirdPersonCamera(camera);
   const remotePlayers = new RemotePlayerView(scene);
+  const transportView = new DropPlaneView(scene);
+  const lootView = new LootView(scene);
   const playerPosition = new THREE.Vector3();
   const cameraTarget = new THREE.Vector3();
   const multiplayerServerUrl = (import.meta.env.VITE_GAME_SERVER_URL ?? "").trim();
 
   let quality: QualityPreset = "medium";
   let isPlaying = false;
+  let wantsToStartMatch = false;
   let playerController: import("./player/PlayerController").PlayerController | null = null;
   let multiplayer: MultiplayerClient | null = null;
+  let matchState: MatchSnapshot | null = null;
+  let localLifeState: PlayerLifeState = "lobby";
+  let elapsedSeconds = 0;
 
   const hud = createHud(
     interfaceHost,
@@ -83,8 +91,10 @@ async function start(): Promise<void> {
     input,
     () => {
       if (!playerController) return;
+      wantsToStartMatch = true;
       followCamera.reset();
       renderer.domElement.requestPointerLock();
+      if (multiplayer?.connected) multiplayer.readyUp();
     },
     (sensitivity) => followCamera.setSensitivity(sensitivity)
   );
@@ -93,6 +103,8 @@ async function start(): Promise<void> {
   hud.setPhysicsResult(null);
   hud.setPlayerReady(false);
   hud.setMultiplayerStatus(multiplayerServerUrl ? "CONNECTING" : "SOLO · NO SERVER URL");
+  hud.setInventory([], 100, 0);
+  hud.setMatchStatus("LOBBY", "CONNECTING TO MATCH SERVICE");
 
   document.addEventListener("pointerlockchange", () => {
     const locked = document.pointerLockElement === renderer.domElement;
@@ -136,20 +148,75 @@ async function start(): Promise<void> {
   let lastHudUpdate = 0;
   let networkSendAccumulator = 0;
 
+  const describeMatch = (state: MatchSnapshot): void => {
+    let title = state.phase;
+    let detail = state.eventMessage;
+
+    if (state.phase === "lobby") {
+      title = "LOBBY";
+      detail = state.readyCount + "/" + state.playerCount + " READY · ENTER TO READY UP";
+    } else if (state.phase === "countdown") {
+      title = "LAUNCHING";
+      detail = "TRANSPORT DEPARTS IN " +
+        Math.max(0, Math.ceil((state.countdownEndsAt - Date.now()) / 1000)) + "S";
+    } else if (state.phase === "drop") {
+      title = "TRANSPORT";
+      detail = "PRESS SPACE TO DROP · " +
+        Math.max(0, Math.ceil((state.dropEndsAt - Date.now()) / 1000)) + "S";
+    } else if (state.phase === "active") {
+      title = "SURVIVE";
+      detail = state.aliveCount + " ALIVE · SAFE ZONE " +
+        Math.round(state.safeZoneRadius) + "M";
+    } else if (state.phase === "finished") {
+      title = "MATCH COMPLETE";
+      detail = state.winnerName ? "WINNER · " + state.winnerName : "NO WINNER";
+    }
+
+    hud.setMatchStatus(title, detail, state.eventMessage);
+  };
+
   renderer.setAnimationLoop(() => {
     const delta = Math.min(clock.getDelta(), GAME_CONFIG.rendering.maxDeltaSeconds);
+    elapsedSeconds += delta;
 
     if (isPlaying && playerController) {
-      playerController.update(delta, input, followCamera.getYaw());
+      const isOnTransport = matchState?.phase === "drop" && localLifeState === "plane";
+      const isMatchFinished = matchState?.phase === "finished" || localLifeState === "eliminated";
+
+      if (isOnTransport) {
+        if (input.consumeJumpRequest()) multiplayer?.requestDrop();
+      } else if (!isMatchFinished) {
+        playerController.update(delta, input, followCamera.getYaw());
+      } else {
+        input.consumeJumpRequest();
+      }
+
       const position = playerController.getPosition(playerPosition);
+      if (matchState?.phase === "active" && localLifeState === "landed") {
+        if (input.consumeInteractRequest()) {
+          const nearest = lootView.nearest(position);
+          if (nearest) multiplayer?.collectItem(nearest.id);
+        }
+        if (input.consumeUseItemRequest()) multiplayer?.useItem();
+        const nearest = lootView.nearest(position);
+        hud.setLootPrompt(nearest ? "E  ·  COLLECT " + nearest.name : "");
+      } else {
+        input.consumeInteractRequest();
+        input.consumeUseItemRequest();
+        hud.setLootPrompt("");
+      }
+
       followCamera.update(
         playerController.getCameraTarget(cameraTarget),
         cameraObstacles,
         delta
       );
 
-      // Replicate movement snapshots at 20 Hz. The server validates each accepted position.
-      if (multiplayer?.connected) {
+      if (
+        multiplayer?.connected &&
+        !isOnTransport &&
+        !isMatchFinished
+      ) {
         networkSendAccumulator += delta;
         if (networkSendAccumulator >= 0.05) {
           multiplayer.sendTransform({
@@ -173,6 +240,8 @@ async function start(): Promise<void> {
       previewControls.update();
     }
 
+    transportView.update(matchState);
+    lootView.update(delta, elapsedSeconds);
     remotePlayers.update(delta);
     renderer.render(scene, camera);
 
@@ -194,6 +263,7 @@ async function start(): Promise<void> {
 
       if (!multiplayerServerUrl) {
         hud.setMultiplayerStatus("SOLO · SERVER NOT CONFIGURED");
+        hud.setMatchStatus("EXPLORATION", "SERVER URL NOT CONFIGURED · SOLO MODE");
         return;
       }
 
@@ -202,6 +272,7 @@ async function start(): Promise<void> {
 
       network.onStatus = (status) => hud.setMultiplayerStatus(status);
       network.onWelcome = (welcome) => {
+        localLifeState = welcome.player.lifeState;
         controller.setServerPosition(
           welcome.player.x,
           welcome.player.y,
@@ -209,9 +280,48 @@ async function start(): Promise<void> {
           welcome.player.yaw
         );
         remotePlayers.applySnapshot(welcome.players, welcome.sessionId);
+        hud.setInventory(
+          welcome.inventory.items,
+          welcome.inventory.health,
+          welcome.inventory.shield
+        );
+        if (wantsToStartMatch && network.connected) network.readyUp();
       };
       network.onPlayersSnapshot = (players) => {
         remotePlayers.applySnapshot(players, network.sessionId);
+        const self = players.find((player) => player.sessionId === network.sessionId);
+        if (!self) return;
+        localLifeState = self.lifeState;
+        if (matchState?.phase === "drop" && self.lifeState === "plane") {
+          controller.setServerPosition(self.x, self.y, self.z, self.yaw);
+        }
+      };
+      network.onMatchState = (state) => {
+        matchState = state;
+        describeMatch(state);
+        lootView.setItems(state.loot);
+      };
+      network.onPlayerDropped = (player) => {
+        localLifeState = player.lifeState;
+        controller.setServerPosition(player.x, player.y, player.z, player.yaw);
+        input.clear();
+      };
+      network.onPlayerLanded = (player) => {
+        localLifeState = player.lifeState;
+        controller.setRespawnPoint();
+        hud.setMatchStatus("LANDED", "EXPLORE AND COLLECT SUPPLIES");
+      };
+      network.onInventoryUpdated = (inventory) => {
+        hud.setInventory(inventory.items, inventory.health, inventory.shield);
+      };
+      network.onLootUpdated = (items) => lootView.setItems(items);
+      network.onMatchEvent = (message) => {
+        hud.setMatchStatus(matchState?.phase ?? "EVENT", message, message);
+      };
+      network.onPlayerEliminated = (reason) => {
+        localLifeState = "eliminated";
+        hud.setLootPrompt("");
+        hud.setMatchStatus("ELIMINATED", reason === "storm" ? "THE NEXUS STORM CAUGHT YOU" : "YOU ARE OUT");
       };
       network.onCorrection = (acceptedPlayer, reason) => {
         controller.setServerPosition(
@@ -220,16 +330,21 @@ async function start(): Promise<void> {
           acceptedPlayer.z,
           acceptedPlayer.yaw
         );
-        console.warn(`[nexus network] server corrected movement: ${reason}`);
+        console.warn("[nexus network] server corrected movement: " + reason);
       };
       network.onLatency = (milliseconds) => {
-        console.debug(`[nexus network] round-trip: ${Math.round(milliseconds)} ms`);
+        console.debug("[nexus network] round-trip: " + Math.round(milliseconds) + " ms");
       };
 
-      void network.connect("Explorer").catch((error: unknown) => {
-        console.warn("[nexus network] multiplayer is unavailable:", error);
-        hud.setMultiplayerStatus("OFFLINE · SOLO MODE");
-      });
+      void network.connect("Explorer")
+        .then(() => {
+          if (wantsToStartMatch) network.readyUp();
+        })
+        .catch((error: unknown) => {
+          console.warn("[nexus network] multiplayer is unavailable:", error);
+          hud.setMultiplayerStatus("OFFLINE · SOLO MODE");
+          hud.setMatchStatus("EXPLORATION", "MULTIPLAYER SERVER UNAVAILABLE");
+        });
     })
     .catch((error: unknown) => {
       console.error("Player physics could not initialise:", error);
@@ -245,6 +360,8 @@ async function start(): Promise<void> {
     input.dispose();
     void multiplayer?.disconnect();
     remotePlayers.dispose();
+    transportView.dispose();
+    lootView.dispose();
     playerController?.dispose();
     renderer.dispose();
   });
