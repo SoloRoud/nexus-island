@@ -58,10 +58,16 @@
 **Phase 3 scope note:** room capacity remains 16. Player movement is still client-simulated and server-validated, not fully server-simulated with Rapier. Bots and 100-player load testing belong to later phases.
 
 ## Phase 4 — World interaction and building
-- [ ] Collectible items and inventory.
-- [ ] Modular building placement and server validation.
-- [ ] Selective world changes and persistence.
-- [ ] Sector streaming, regions and points of interest.
+- [x] Harvestable wood, stone and metal nodes with server distance/cooldown checks.
+- [x] Material inventory with server-owned resource balances.
+- [x] Modular wall, floor and ramp construction.
+- [x] Server-validated grid snapping, range, overlap, material costs and structure limits.
+- [x] Resource and structure snapshots replicated to connected clients.
+- [x] Local Rapier collision boxes for constructed pieces.
+- [ ] Structure damage, repair, upgrades and removal.
+- [ ] Save world changes across matches and persistent sessions.
+- [ ] Sector streaming, regions and additional points of interest.
+- [ ] Browser acceptance with multiple clients harvesting and building together.
 
 ## Phase 5 — AI
 - [ ] Bot perception, navigation, goals and memory.
@@ -78,3 +84,10 @@
 - [ ] Advanced profiling and optimization.
 
 A checked item means code exists and has passed the stated automated checks; it does not replace real-browser or production verification.
+
+
+## Flight update
+- [x] Raise the transport route above the island and replace the capsule-like visual with a winged aircraft model.
+- [x] Add a steerable paraglider toggle during freefall.
+- [x] Replicate the gliding flag so remote players render a canopy.
+- [ ] Playtest jump timing, glide handling and landing on the live server.
