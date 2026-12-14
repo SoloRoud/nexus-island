@@ -73,3 +73,22 @@ The Pages workflow builds only the browser client. The Colyseus server is deploy
 - `ui/createHud.ts` displays match phase, ready count, health, shield, inventory and pickup prompts.
 
 The room still uses client-simulated Rapier movement with server-side transform validation. This is not yet a full authoritative physics simulation. The tested session capacity remains 16; bots, matchmaking queues, persistent accounts and 100-player load tests are not part of Phase 3.
+
+
+## Flight and world interaction (Phase 4)
+
+### Transport / paraglider
+- The transport route now runs at Y=54; the room accepts player positions up to Y=80 during descent.
+- Space requests a drop while seated. After the server sends the falling life-state, Space toggles the paraglider.
+- Local Rapier physics uses lower gravity and capped descent speed while gliding. Horizontal camera-relative steering is faster.
+- The gliding flag is part of player snapshots; remote avatars show a canopy while the player is gliding.
+
+### Resources and building
+- `PlayerRoom` owns harvestable nodes, cooldowns, wood/stone/metal balances and the build-piece collection.
+- `harvest-resource` is accepted only during an active match, for a landed player near an available node.
+- `place-build` requests are snapped to a three-metre grid and quarter-turn rotations, checked for distance, overlap, material costs and per-player/room limits.
+- The server publishes resource and build snapshots, also included in welcome/match state.
+- `ResourceNodeView` and `BuildView` render the world. `PlayerController.setBuildPieces` recreates local Rapier collision boxes for replicated pieces.
+- Build types: wall, floor, ramp. Ramp collision is currently a simplified box; its visual mesh is inclined. This will need finer collision and persistence refinement.
+
+The room remains capped at 16 players. Player movement is client-simulated and server-validated; structures are not persisted after the room is destroyed.
