@@ -126,6 +126,9 @@ export class PlayerController {
       this.accumulator -= FIXED_STEP;
     }
 
+    // Apply mouse-look to the visible character every render update, not only
+    // when a fixed physics step happens. The faceplate points along local +Z.
+    this.character.rotation.y = yaw;
     this.syncVisual();
   }
 
@@ -221,7 +224,6 @@ export class PlayerController {
     this.world.step();
     this.grounded = this.characterController.computedGrounded();
     this.animationTime += FIXED_STEP;
-    this.character.rotation.y = yaw;
     this.animateLimbs(movementLength > 0.001);
   }
 
