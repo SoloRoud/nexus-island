@@ -2,7 +2,7 @@
 
 NEXUS ISLAND is an original third-person 3D browser-game project, developed in small phases with a separate browser client and Node.js multiplayer server.
 
-## Current build — 0.3.0
+## Current build — 0.4.0
 
 ### Phase 1: playable exploration
 - Three.js island scene with ocean, contoured terrain, trees, a settlement and the Nexus landmark.
@@ -25,14 +25,25 @@ NEXUS ISLAND is an original third-person 3D browser-game project, developed in s
 
 **This is a multiplayer movement prototype, not a complete Battle Royale.** Lobbies, match lifecycle, bots, inventory, construction, items, combat and safe-zone systems are later milestones.
 
+### Phase 3: Battle Royale session loop
+- Server-driven lobby ready state and countdown; at least two explorers are required to launch.
+- Transport aircraft follows a timed route over the island; each player can drop independently with Space.
+- Rapier gravity and character collisions handle local falling and landing; server tracks the life-state transition.
+- Server-managed safe-zone radius, delayed shrink, storm damage, health and shield.
+- Server-validated collectible medkits and shield cells with a five-slot inventory; E collects and Q uses an item.
+- Match completion and winner announcement when one explorer remains in a multi-player match.
+- Original aircraft, safe-zone ring, loot pickups and Battle Royale HUD.
+
+**Current scope:** room capacity remains 16. The server validates transforms and owns ready/match, loot, inventory and storm outcomes, but full server-side Rapier simulation, bots and 100-player load capacity are not implemented.
+
 ## Controls
 
-1. Click **ENTER THE ISLAND** to capture the mouse and begin.
+1. Click **ENTER THE ISLAND** to capture the mouse and ready up.
 2. **W / S** move forward/backward relative to the camera.
 3. **A / D** strafe left/right. They do not rotate the camera.
 4. Mouse movement rotates the camera. The wheel changes follow-camera distance.
 5. **Space** jumps, **Shift** sprints, and **Escape** releases the pointer and pauses.
-6. Rebind controls or change mouse sensitivity in **Settings**.
+6. During the transport, press **Space** to drop. After landing, press **E** near a supply to collect it and **Q** to use the first usable item. Rebind controls or change mouse sensitivity in **Settings**.
 
 Key bindings are stored in browser local storage.
 
@@ -91,10 +102,11 @@ npm run dev
 
 The local multiplayer URL in `.env.example` is `http://localhost:2567`. When the server is unavailable, the browser falls back to solo exploration.
 
-Run the movement regression tests:
+Run the movement and Battle Royale logic regression tests:
 
 ```bash
 npm run test:movement
+npm run test:match
 ```
 
 Build both apps:
