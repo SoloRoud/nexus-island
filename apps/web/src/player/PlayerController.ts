@@ -148,8 +148,14 @@ export class PlayerController {
     }, true);
     this.verticalVelocity = 0;
     this.grounded = false;
+    this.accumulator = 0;
     this.character.rotation.y = yaw;
     this.syncVisual();
+  }
+
+  setRespawnPoint(): void {
+    const position = this.getPosition();
+    this.spawn.copy(position);
   }
 
   isGrounded(): boolean {
@@ -181,7 +187,6 @@ export class PlayerController {
 
     const axes = input.getMovementAxes();
     const movementLength = Math.hypot(axes.strafe, axes.forward);
-    // Camera yaw is the only rotation input. A/D contributes a separate strafe axis.
     const direction = cameraRelativeMovement(axes, yaw);
 
     const speed = input.isSprinting() ? 9.0 : 5.8;
