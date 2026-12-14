@@ -2,7 +2,7 @@
 
 NEXUS ISLAND is an original third-person 3D browser-game project, developed in small phases with a separate browser client and Node.js multiplayer server.
 
-## Current build — 0.4.0
+## Current build — 0.5.0
 
 ### Phase 1: playable exploration
 - Three.js island scene with ocean, contoured terrain, trees, a settlement and the Nexus landmark.
@@ -43,7 +43,7 @@ NEXUS ISLAND is an original third-person 3D browser-game project, developed in s
 3. **A / D** strafe left/right. They do not rotate the camera.
 4. Mouse movement rotates the camera. The wheel changes follow-camera distance.
 5. **Space** jumps, **Shift** sprints, and **Escape** releases the pointer and pauses.
-6. During the transport, press **Space** to drop. After landing, press **E** near a supply to collect it and **Q** to use the first usable item. Rebind controls or change mouse sensitivity in **Settings**.
+6. During the transport, press **Space** to drop. During freefall, press **Space** to deploy or fold the paraglider. After landing, press **E** near supplies or resource nodes; **Q** uses a consumable. Press **B** for build mode, **1/2/3** to choose wall/floor/ramp, **R** to rotate, and click to place.
 
 Key bindings are stored in browser local storage.
 
@@ -150,3 +150,20 @@ CI does not replace hands-on browser testing or deployment verification. Check k
 - [ROADMAP.md](./ROADMAP.md)
 - [DEVELOPMENT.md](./DEVELOPMENT.md)
 - [CHANGELOG.md](./CHANGELOG.md)
+
+
+### Phase 4: world interaction and building
+- Harvestable wood, stone and metal nodes distributed around the island.
+- Server-checked harvesting distance, node cooldowns and material rewards.
+- Material inventory with wood, stone and metal counts.
+- Build mode with wall, floor and ramp pieces; rotate with R, select with 1/2/3 and click to place.
+- Server-side grid snapping, placement range, overlap checks, per-player/room limits and material costs.
+- New structures and resource-node cooldowns replicated to all clients.
+- Local Rapier collision boxes for placed build pieces.
+
+### Improved transport descent
+- Transport now follows its route at a higher altitude and uses a full winged aircraft model.
+- Space drops the player from the aircraft; during freefall, Space toggles a steerable paraglider.
+- Gliding reduces terminal descent speed and increases horizontal steering; remote players see the deployed canopy.
+
+**Current scope:** the room remains capped at 16 players. Movement is client-simulated and server-validated. The building system is a foundation, not a complete competitive-grade edit/damage/upgrade system.
