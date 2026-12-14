@@ -48,6 +48,7 @@ interface LootItem {
 }
 
 const ROOM_LIMIT = 16;
+const MIN_MATCH_PLAYERS = 2;
 const WORLD_RADIUS_LIMIT = 72;
 const MAX_VERTICAL_POSITION = 36;
 const MAX_TRAVEL_SPEED = 13.5;
@@ -241,11 +242,17 @@ export class PlayerRoom extends Room {
     this.eventMessage = "ALL PLAYERS READY · LAUNCH SEQUENCE";
     this.broadcast("players-snapshot", this.getSnapshots());
 
-    const everyoneReady = this.players.size > 0 &&
+    const everyoneReady = this.players.size >= MIN_MATCH_PLAYERS &&
       Array.from(this.players.values()).every((candidate) => candidate.ready);
 
-    if (everyoneReady) this.startCountdown();
-    else this.sendMatchState();
+    if (everyoneReady) {
+      this.startCountdown();
+    } else {
+      this.eventMessage = this.players.size < MIN_MATCH_PLAYERS
+        ? "WAITING FOR ANOTHER EXPLORER"
+        : "WAITING FOR THE REST OF THE LOBBY";
+      this.sendMatchState();
+    }
   }
 
   private startCountdown(): void {
@@ -264,6 +271,14 @@ export class PlayerRoom extends Room {
 
   private beginDrop(): void {
     if (this.matchPhase !== "countdown") return;
+    if (this.players.size < MIN_MATCH_PLAYERS) {
+      this.matchPhase = "lobby";
+      this.countdownEndsAt = 0;
+      this.eventMessage = "NOT ENOUGH EXPLORERS · WAITING IN LOBBY";
+      this.unlock();
+      this.sendMatchState();
+      return;
+    }
     const now = Date.now();
     this.matchPhase = "drop";
     this.dropStartsAt = now;
