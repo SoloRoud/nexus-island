@@ -21,12 +21,21 @@ interface PlayerSnapshot {
   lifeState: PlayerLifeState;
   health: number;
   shield: number;
+  gliding: boolean;
 }
 
+interface MaterialInventory { wood:number; stone:number; metal:number; }
+interface ResourceNode {
+  id:string; type:"wood"|"stone"|"metal"; name:string;
+  x:number; y:number; z:number; availableAt:number;
+}
+type BuildType = "wall"|"floor"|"ramp";
+interface BuildPiece {
+  id:string; ownerSessionId:string; type:BuildType;
+  x:number; y:number; z:number; yaw:number; createdAt:number;
+}
 interface PlayerRecord extends PlayerSnapshot {
-  lastAcceptedAt: number;
-  seatIndex: number;
-  inventory: LootType[];
+  lastAcceptedAt:number; seatIndex:number; inventory:LootType[]; materials:MaterialInventory;
 }
 
 interface TransformPayload {
@@ -50,7 +59,7 @@ interface LootItem {
 const ROOM_LIMIT = 16;
 const MIN_MATCH_PLAYERS = 2;
 const WORLD_RADIUS_LIMIT = 72;
-const MAX_VERTICAL_POSITION = 36;
+const MAX_VERTICAL_POSITION = 80;
 const MAX_TRAVEL_SPEED = 13.5;
 const SNAPSHOT_INTERVAL_MS = 50;
 const MATCH_COUNTDOWN_MS = 5_000;
@@ -61,6 +70,12 @@ const SAFE_ZONE_START_RADIUS = 68;
 const SAFE_ZONE_END_RADIUS = 10;
 const STORM_DAMAGE_PER_SECOND = 8;
 const MAX_INVENTORY_SLOTS = 5;
+const RESOURCE_RESPAWN_MS = 25_000;
+const MAX_BUILD_PIECES = 120;
+const MAX_PLAYER_BUILD_PIECES = 24;
+const BUILD_COSTS: Record<BuildType,Partial<MaterialInventory>> = {
+  wall:{wood:10}, floor:{wood:6,stone:2}, ramp:{wood:8,stone:2}
+};
 
 const SPAWNS: ReadonlyArray<readonly [number, number]> = [
   [8, 7], [12, 7], [4, 7], [8, 11],
@@ -69,8 +84,8 @@ const SPAWNS: ReadonlyArray<readonly [number, number]> = [
   [8, -3], [17, 15], [-1, 15], [17, -1]
 ];
 
-const PLANE_START = { x: -54, y: 29, z: -44 };
-const PLANE_END = { x: 54, y: 29, z: 44 };
+const PLANE_START = { x: -54, y: 54, z: -44 };
+const PLANE_END = { x: 54, y: 54, z: 44 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -105,6 +120,8 @@ function sanitiseName(value: unknown): string {
 export class PlayerRoom extends Room {
   private readonly players = new Map<string, PlayerRecord>();
   private readonly lootItems: LootItem[] = [];
+  private readonly resourceNodes: ResourceNode[] = [];
+  private readonly buildPieces: BuildPiece[] = [];
   private matchPhase: MatchPhase = "lobby";
   private countdownEndsAt = 0;
   private dropStartsAt = 0;
@@ -119,6 +136,7 @@ export class PlayerRoom extends Room {
     this.maxClients = ROOM_LIMIT;
     this.patchRate = SNAPSHOT_INTERVAL_MS;
     this.createLootItems();
+    this.createResourceNodes();
 
     this.onMessage("request-sync", (client) => {
       this.sendWelcome(client);
@@ -143,6 +161,8 @@ export class PlayerRoom extends Room {
     this.onMessage("use-item", (client) => {
       this.handleUseItem(client);
     });
+    this.onMessage("harvest-resource", (client, payload: unknown) => this.handleHarvestResource(client,payload));
+    this.onMessage("place-build", (client, payload: unknown) => this.handlePlaceBuild(client,payload));
 
     this.onMessage("ping", (client) => {
       client.send("pong", { serverTime: Date.now() });
@@ -181,9 +201,11 @@ export class PlayerRoom extends Room {
       lifeState: "lobby",
       health: 100,
       shield: 0,
+      gliding: false,
       lastAcceptedAt: now,
       seatIndex: index,
-      inventory: []
+      inventory: [],
+      materials: {wood:0,stone:0,metal:0}
     };
 
     this.players.set(client.sessionId, player);
@@ -231,6 +253,76 @@ export class PlayerRoom extends Room {
         collected: false
       });
     });
+  }
+
+
+  private createResourceNodes(): void {
+    const entries:Array<{x:number;z:number;type:ResourceNode["type"]}>= [
+      {x:-34,z:-26,type:"wood"},{x:-28,z:-35,type:"wood"},{x:-19,z:-31,type:"wood"},
+      {x:27,z:-30,type:"wood"},{x:38,z:-20,type:"wood"},{x:40,z:13,type:"wood"},
+      {x:27,z:29,type:"wood"},{x:-25,z:30,type:"wood"},{x:-38,z:16,type:"wood"},
+      {x:-41,z:0,type:"wood"},{x:-32,z:-6,type:"wood"},{x:18,z:-43,type:"wood"},
+      {x:-8,z:43,type:"wood"},{x:44,z:30,type:"stone"},{x:-46,z:-12,type:"stone"},
+      {x:45,z:-34,type:"stone"},{x:-12,z:-48,type:"stone"},
+      {x:49,z:3,type:"metal"},{x:-48,z:29,type:"metal"},{x:3,z:49,type:"metal"}
+    ];
+    entries.forEach((entry,index)=>this.resourceNodes.push({
+      id:"node-"+String(index+1).padStart(2,"0"),type:entry.type,
+      name:entry.type==="wood"?"TREE":entry.type==="stone"?"STONE VEIN":"METAL DEPOSIT",
+      x:entry.x,y:terrainHeight(entry.x,entry.z)+0.55,z:entry.z,availableAt:0
+    }));
+  }
+
+  private getResourceSnapshots(): Array<Record<string,unknown>> {
+    const now=Date.now();
+    return this.resourceNodes.map(node=>({
+      id:node.id,type:node.type,name:node.name,x:node.x,y:node.y,z:node.z,
+      available:node.availableAt<=now,respawnInMs:Math.max(0,node.availableAt-now)
+    }));
+  }
+
+  private handleHarvestResource(client:Client,payload:unknown):void {
+    const player=this.players.get(client.sessionId);
+    if(!player||this.matchPhase!=="active"||player.lifeState!=="landed")return;
+    if(!isRecord(payload)||typeof payload.nodeId!=="string")return;
+    const node=this.resourceNodes.find(candidate=>candidate.id===payload.nodeId);
+    if(!node||node.availableAt>Date.now()||Math.hypot(player.x-node.x,player.z-node.z)>4.8)return;
+    const reward=node.type==="wood"?15:node.type==="stone"?12:8;
+    player.materials[node.type]=Math.min(999,player.materials[node.type]+reward);
+    node.availableAt=Date.now()+RESOURCE_RESPAWN_MS;
+    client.send("resource-harvested",{nodeId:node.id,type:node.type,amount:reward});
+    this.sendInventory(client,player);
+    this.broadcast("resource-snapshot",this.getResourceSnapshots());
+  }
+
+  private handlePlaceBuild(client:Client,payload:unknown):void {
+    const player=this.players.get(client.sessionId);
+    if(!player||this.matchPhase!=="active"||player.lifeState!=="landed"||!isRecord(payload))return;
+    const type=payload.type,rawX=payload.x,rawZ=payload.z,rawYaw=payload.yaw;
+    if((type!=="wall"&&type!=="floor"&&type!=="ramp")||
+      !isFiniteNumber(rawX)||!isFiniteNumber(rawZ)||!isFiniteNumber(rawYaw))return;
+    const x=Math.round(rawX/3)*3,z=Math.round(rawZ/3)*3;
+    const yaw=Math.round(rawYaw/(Math.PI/2))*(Math.PI/2);
+    if(Math.hypot(x,z)>70||Math.hypot(player.x-x,player.z-z)>8.5)return;
+    if(this.buildPieces.length>=MAX_BUILD_PIECES)return;
+    if(this.buildPieces.filter(piece=>piece.ownerSessionId===player.sessionId).length>=MAX_PLAYER_BUILD_PIECES)return;
+    if(this.buildPieces.some(piece=>Math.abs(piece.x-x)<0.5&&Math.abs(piece.z-z)<0.5))return;
+    const cost=BUILD_COSTS[type];
+    for(const material of ["wood","stone","metal"] as const){
+      if(player.materials[material]<(cost[material]??0)){
+        client.send("build-rejected",{reason:"not-enough-materials",type});return;
+      }
+    }
+    for(const material of ["wood","stone","metal"] as const)player.materials[material]-=cost[material]??0;
+    const groundY=terrainHeight(x,z);
+    const y=type==="wall"?groundY+1.5:type==="ramp"?groundY+0.72:groundY+0.12;
+    const piece:BuildPiece={
+      id:"build-"+Date.now().toString(36)+"-"+this.buildPieces.length.toString(36),
+      ownerSessionId:player.sessionId,type,x,y,z,yaw,createdAt:Date.now()
+    };
+    this.buildPieces.push(piece);this.sendInventory(client,player);
+    client.send("build-placed",{piece});
+    this.broadcast("build-snapshot",this.buildPieces.map(entry=>({...entry})));
   }
 
   private handleReady(client: Client): void {
@@ -291,9 +383,11 @@ export class PlayerRoom extends Room {
       player.lifeState = "plane";
       player.ready = true;
       player.grounded = false;
+      player.gliding = false;
       player.health = 100;
       player.shield = 0;
       player.inventory = [];
+      player.materials = {wood:0,stone:0,metal:0};
       const position = calculatePlanePosition(
         now, this.dropStartsAt, DROP_DURATION_MS, PLANE_START, PLANE_END, player.seatIndex
       );
@@ -332,7 +426,8 @@ export class PlayerRoom extends Room {
     if (!player || this.matchPhase !== "drop" || player.lifeState !== "plane") return;
 
     player.lifeState = "falling";
-    player.y = Math.max(26, player.y - 0.4);
+    player.gliding = false;
+    player.y = Math.max(26, player.y - 0.8);
     player.grounded = false;
     player.updatedAt = Date.now();
     player.lastAcceptedAt = player.updatedAt;
@@ -352,7 +447,7 @@ export class PlayerRoom extends Room {
       return;
     }
 
-    const { x, y, z, yaw, grounded } = payload;
+    const { x, y, z, yaw, grounded, gliding } = payload;
     if (
       !isFiniteNumber(x) ||
       !isFiniteNumber(y) ||
@@ -388,11 +483,13 @@ export class PlayerRoom extends Room {
     player.z = z;
     player.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
     player.grounded = grounded;
+    if (typeof gliding === "boolean" && player.lifeState === "falling") player.gliding = gliding;
     player.updatedAt = now;
     player.lastAcceptedAt = now;
 
     if (grounded && player.lifeState === "falling") {
       player.lifeState = "landed";
+      player.gliding = false;
       client.send("player-landed", this.toSnapshot(player));
       this.sendMatchEvent(player.name + " HAS LANDED");
       this.sendMatchState();
@@ -450,7 +547,8 @@ export class PlayerRoom extends Room {
     client.send("inventory-updated", {
       items: [...player.inventory],
       health: player.health,
-      shield: player.shield
+      shield: player.shield,
+      materials: {...player.materials}
     });
   }
 
@@ -461,7 +559,8 @@ export class PlayerRoom extends Room {
       for (const player of this.players.values()) {
         if (player.lifeState !== "plane") continue;
         player.lifeState = "falling";
-        player.y = 27.5;
+        player.gliding = false;
+        player.y = Math.max(26,player.y-0.8);
         player.grounded = false;
         player.lastAcceptedAt = now;
         const client = this.clients.get(player.sessionId);
@@ -561,7 +660,9 @@ export class PlayerRoom extends Room {
         ? this.players.get(this.winnerSessionId)?.name ?? null
         : null,
       eventMessage: this.eventMessage,
-      loot: this.getLootSnapshots()
+      loot: this.getLootSnapshots(),
+      resources: this.getResourceSnapshots(),
+      buildPieces: this.buildPieces.map(piece=>({...piece}))
     };
   }
 
@@ -590,7 +691,8 @@ export class PlayerRoom extends Room {
       ready: player.ready,
       lifeState: player.lifeState,
       health: player.health,
-      shield: player.shield
+      shield: player.shield,
+      gliding: player.gliding
     };
   }
 
@@ -607,7 +709,8 @@ export class PlayerRoom extends Room {
       inventory: {
         items: [...player.inventory],
         health: player.health,
-        shield: player.shield
+        shield: player.shield,
+        materials: {...player.materials}
       }
     });
   }
