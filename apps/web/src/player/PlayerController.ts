@@ -5,6 +5,7 @@ import type { IslandCollisionData } from "../world/createIsland";
 import { InputManager } from "./InputManager";
 import { runPhysicsSelfTest } from "../physics/selfTest";
 import { cameraRelativeMovement } from "@nexus-island/game-core/movement";
+import type { BuildPieceSnapshot } from "../network/MultiplayerClient";
 
 const FIXED_STEP = 1 / 60;
 const CAPSULE_HALF_HEIGHT = 0.75;
@@ -30,6 +31,9 @@ export class PlayerController {
   private grounded = false;
   private horizontalSpeed = 0;
   private animationTime = 0;
+  private gliding = false;
+  private readonly buildingBodies: RAPIER.RigidBody[] = [];
+  private buildSignature = "";
 
   private constructor(
     private readonly character: THREE.Group,
@@ -152,6 +156,7 @@ export class PlayerController {
     this.verticalVelocity = 0;
     this.grounded = false;
     this.accumulator = 0;
+    this.gliding = false;
     this.character.rotation.y = yaw;
     this.syncVisual();
   }
@@ -159,6 +164,32 @@ export class PlayerController {
   setRespawnPoint(): void {
     const position = this.getPosition();
     this.spawn.copy(position);
+    this.gliding = false;
+  }
+
+  setGliding(active: boolean): void {
+    this.gliding = active && !this.grounded;
+    if (this.gliding && this.verticalVelocity > -2) this.verticalVelocity = -2;
+  }
+
+  getGliding(): boolean { return this.gliding; }
+
+  setBuildPieces(pieces: BuildPieceSnapshot[]): void {
+    const signature = pieces.map(piece => [piece.id,piece.type,piece.x,piece.y,piece.z,piece.yaw].join(":")).join("|");
+    if (signature === this.buildSignature) return;
+    this.buildSignature = signature;
+    for (const body of this.buildingBodies) this.world.removeRigidBody(body);
+    this.buildingBodies.length = 0;
+    for (const piece of pieces) {
+      let halfX=1.5,halfY=0.12,halfZ=1.5;
+      if(piece.type==="wall"){
+        const quarterTurn=Math.abs(Math.sin(piece.yaw))>0.5;
+        halfX=quarterTurn?0.12:1.5;halfY=1.5;halfZ=quarterTurn?1.5:0.12;
+      }else if(piece.type==="ramp"){halfX=1.5;halfY=0.42;halfZ=2;}
+      const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(piece.x,piece.y,piece.z));
+      this.world.createCollider(RAPIER.ColliderDesc.cuboid(halfX,halfY,halfZ).setFriction(0.82),body);
+      this.buildingBodies.push(body);
+    }
   }
 
   isGrounded(): boolean {
@@ -192,7 +223,7 @@ export class PlayerController {
     const movementLength = Math.hypot(axes.strafe, axes.forward);
     const direction = cameraRelativeMovement(axes, yaw);
 
-    const speed = input.isSprinting() ? 9.0 : 5.8;
+    const speed = this.gliding ? 10.5 : input.isSprinting() ? 9.0 : 5.8;
     this.horizontalSpeed = movementLength > 0.001 ? speed : 0;
 
     if (this.grounded) {
@@ -205,7 +236,8 @@ export class PlayerController {
       }
     } else {
       input.consumeJumpRequest();
-      this.verticalVelocity = Math.max(this.verticalVelocity - 24 * FIXED_STEP, -34);
+      if (this.gliding) this.verticalVelocity = Math.max(this.verticalVelocity - 3.8 * FIXED_STEP, -7.2);
+      else this.verticalVelocity = Math.max(this.verticalVelocity - 24 * FIXED_STEP, -34);
     }
 
     this.characterController.computeColliderMovement(this.collider, {
@@ -223,6 +255,7 @@ export class PlayerController {
 
     this.world.step();
     this.grounded = this.characterController.computedGrounded();
+    if (this.grounded) this.gliding = false;
     this.animationTime += FIXED_STEP;
     this.animateLimbs(movementLength > 0.001);
   }
