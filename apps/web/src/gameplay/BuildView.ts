@@ -124,18 +124,15 @@ export class BuildView {
       this.clearPreview();
       this.preview = createBuildModel(type, true);
       this.previewType = type;
-      this.previewMaterial = new THREE.MeshStandardMaterial({
-        color: 0x49f3ac,
-        emissive: 0x0b7048,
-        emissiveIntensity: 0.45,
-        transparent: true,
-        opacity: 0.48,
-        depthWrite: false,
-        roughness: 0.65
-      });
       this.preview.traverse((object) => {
-        if (object instanceof THREE.Mesh) object.material = this.previewMaterial!;
+        if (object instanceof THREE.Mesh && !this.previewMaterial) {
+          this.previewMaterial = object.material as THREE.MeshStandardMaterial;
+        }
       });
+      this.previewMaterial = this.previewMaterial!;
+      this.previewMaterial.color.setHex(0x49f3ac);
+      this.previewMaterial.emissive.setHex(0x0b7048);
+      this.previewMaterial.emissiveIntensity = 0.45;
       this.scene.add(this.preview);
     }
 
