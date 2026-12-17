@@ -159,14 +159,14 @@ async function start(): Promise<void> {
     if (event.code === "KeyB" && localLifeState === "landed" && matchState?.phase === "active") {
       buildMode = !buildMode;
       if (buildMode) buildYaw = Math.round(followCamera.getYaw() / (Math.PI/2)) * (Math.PI/2);
-      hud.setBuildStatus(buildMode,selectedBuildType,buildYaw);
+      hud.setBuildStatus(buildMode,selectedBuildType,buildYaw,buildLevel);
       event.preventDefault();
     } else if (buildMode && event.code === "Digit1") {
-      selectedBuildType="wall";hud.setBuildStatus(true,selectedBuildType,buildYaw);event.preventDefault();
+      selectedBuildType="wall";hud.setBuildStatus(true,selectedBuildType,buildYaw,buildLevel);event.preventDefault();
     } else if (buildMode && event.code === "Digit2") {
-      selectedBuildType="floor";hud.setBuildStatus(true,selectedBuildType,buildYaw);event.preventDefault();
+      selectedBuildType="floor";hud.setBuildStatus(true,selectedBuildType,buildYaw,buildLevel);event.preventDefault();
     } else if (buildMode && event.code === "Digit3") {
-      selectedBuildType="ramp";hud.setBuildStatus(true,selectedBuildType,buildYaw);event.preventDefault();
+      selectedBuildType="ramp";hud.setBuildStatus(true,selectedBuildType,buildYaw,buildLevel);event.preventDefault();
     } else if (buildMode && event.code === "KeyR") {
       buildYaw=(buildYaw+Math.PI/2)%(Math.PI*2);hud.setBuildStatus(true,selectedBuildType,buildYaw,buildLevel);event.preventDefault();
     } else if (buildMode && event.code === "PageUp") {
