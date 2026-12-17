@@ -325,9 +325,9 @@ export class PlayerRoom extends Room {
 
     // Upper floors need a wall frame below; walls and ramps need a floor at their own level.
     if(level>0){
-      const supported=type==="floor"
-        ?sameCell.some(piece=>piece.type==="wall"&&piece.level===level-1)
-        :sameCell.some(piece=>piece.type==="floor"&&piece.level===level);
+      const supported=type==="wall"
+        ?sameCell.some(piece=>piece.type==="floor"&&piece.level===level)
+        :sameCell.some(piece=>piece.type==="wall"&&piece.level===level-1);
       if(!supported){reject("needs-support");return;}
     }
 
