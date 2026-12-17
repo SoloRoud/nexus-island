@@ -254,9 +254,9 @@ async function start(): Promise<void> {
     else if(sameCell.some(piece=>piece.level===buildLevel&&
       (piece.type===selectedBuildType||piece.type==="ramp"||selectedBuildType==="ramp")))reason="SPACE OCCUPIED";
     else if(buildLevel>0){
-      const supported=selectedBuildType==="floor"
-        ?sameCell.some(piece=>piece.type==="wall"&&piece.level===buildLevel-1)
-        :sameCell.some(piece=>piece.type==="floor"&&piece.level===buildLevel);
+      const supported=selectedBuildType==="wall"
+        ?sameCell.some(piece=>piece.type==="floor"&&piece.level===buildLevel)
+        :sameCell.some(piece=>piece.type==="wall"&&piece.level===buildLevel-1);
       if(!supported)reason="NEEDS A SUPPORT PIECE";
     }
     return{x,y,z,yaw:snappedYaw,valid:reason.length===0,reason};
