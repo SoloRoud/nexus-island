@@ -32,7 +32,7 @@ interface ResourceNode {
 type BuildType = "wall"|"floor"|"ramp";
 interface BuildPiece {
   id:string; ownerSessionId:string; type:BuildType;
-  x:number; y:number; z:number; yaw:number; createdAt:number;
+  x:number; y:number; z:number; yaw:number; level:number; createdAt:number;
 }
 interface PlayerRecord extends PlayerSnapshot {
   lastAcceptedAt:number; seatIndex:number; inventory:LootType[]; materials:MaterialInventory;
@@ -299,26 +299,54 @@ export class PlayerRoom extends Room {
     const player=this.players.get(client.sessionId);
     if(!player||this.matchPhase!=="active"||player.lifeState!=="landed"||!isRecord(payload))return;
     const type=payload.type,rawX=payload.x,rawZ=payload.z,rawYaw=payload.yaw;
+    const rawLevel=payload.level===undefined?0:payload.level;
+    const reject=(reason:string):void=>client.send("build-rejected",{reason,type,level:rawLevel});
     if((type!=="wall"&&type!=="floor"&&type!=="ramp")||
       !isFiniteNumber(rawX)||!isFiniteNumber(rawZ)||!isFiniteNumber(rawYaw))return;
+    if(!isFiniteNumber(rawLevel)||!Number.isInteger(rawLevel)||rawLevel<0||rawLevel>5){
+      reject("invalid-level");return;
+    }
+
+    const level=rawLevel;
     const x=Math.round(rawX/3)*3,z=Math.round(rawZ/3)*3;
     const yaw=Math.round(rawYaw/(Math.PI/2))*(Math.PI/2);
-    if(Math.hypot(x,z)>70||Math.hypot(player.x-x,player.z-z)>8.5)return;
-    if(this.buildPieces.length>=MAX_BUILD_PIECES)return;
-    if(this.buildPieces.filter(piece=>piece.ownerSessionId===player.sessionId).length>=MAX_PLAYER_BUILD_PIECES)return;
-    if(this.buildPieces.some(piece=>Math.abs(piece.x-x)<0.5&&Math.abs(piece.z-z)<0.5))return;
+    if(Math.hypot(x,z)>70){reject("outside-build-area");return;}
+    if(Math.hypot(player.x-x,player.z-z)>8.5){reject("too-far");return;}
+    if(this.buildPieces.length>=MAX_BUILD_PIECES){reject("build-limit");return;}
+    if(this.buildPieces.filter(piece=>piece.ownerSessionId===player.sessionId).length>=MAX_PLAYER_BUILD_PIECES){
+      reject("player-build-limit");return;
+    }
+
+    const sameCell=this.buildPieces.filter(piece=>Math.abs(piece.x-x)<0.5&&Math.abs(piece.z-z)<0.5);
+    if(sameCell.some(piece=>piece.level===level&&
+      (piece.type===type||piece.type==="ramp"||type==="ramp"))){
+      reject("occupied");return;
+    }
+
+    // Upper floors need a wall frame below; walls and ramps need a floor at their own level.
+    if(level>0){
+      const supported=type==="floor"
+        ?sameCell.some(piece=>piece.type==="wall"&&piece.level===level-1)
+        :sameCell.some(piece=>piece.type==="floor"&&piece.level===level);
+      if(!supported){reject("needs-support");return;}
+    }
+
     const cost=BUILD_COSTS[type];
     for(const material of ["wood","stone","metal"] as const){
       if(player.materials[material]<(cost[material]??0)){
-        client.send("build-rejected",{reason:"not-enough-materials",type});return;
+        reject("not-enough-materials");return;
       }
     }
-    for(const material of ["wood","stone","metal"] as const)player.materials[material]-=cost[material]??0;
+
     const groundY=terrainHeight(x,z);
-    const y=type==="wall"?groundY+1.5:type==="ramp"?groundY+0.72:groundY+0.12;
+    const baseOffset=type==="wall"?1.5:type==="ramp"?0.72:0.12;
+    const y=groundY+baseOffset+level*3;
+    for(const material of ["wood","stone","metal"] as const){
+      player.materials[material]-=cost[material]??0;
+    }
     const piece:BuildPiece={
       id:"build-"+Date.now().toString(36)+"-"+this.buildPieces.length.toString(36),
-      ownerSessionId:player.sessionId,type,x,y,z,yaw,createdAt:Date.now()
+      ownerSessionId:player.sessionId,type,x,y,z,yaw,level,createdAt:Date.now()
     };
     this.buildPieces.push(piece);this.sendInventory(client,player);
     client.send("build-placed",{piece});
