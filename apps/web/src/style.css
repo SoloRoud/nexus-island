@@ -373,3 +373,6 @@ button, select { font: inherit; }
 }
 .build-status.build-active{border-color:var(--mint);color:var(--mint);background:rgba(5,31,34,.88)}
 @media(max-width:700px){.build-status{bottom:64px;font-size:7px}.material-counts{font-size:6px}}
+
+.build-status.build-blocked{border-color:rgba(255,91,105,.8);color:#ff8790;background:rgba(48,12,22,.9)}
+.build-status.build-active{box-shadow:0 0 22px rgba(73,243,172,.08)}
