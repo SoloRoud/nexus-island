@@ -341,8 +341,8 @@ export function createHud(
       if(!buildStatus)return;
       const cost=type==="wall"?"10 WOOD":type==="floor"?"6 WOOD + 2 STONE":"8 WOOD + 2 STONE";
       buildStatus.textContent=active
-        ? `BUILD ${type.toUpperCase()} · LEVEL ${level} · ${cost} · ${message||"READY TO PLACE"} · R / WHEEL ROTATE · PGUP / PGDN HEIGHT · CLICK PLACE · B EXIT`
-        : "BUILD OFF · B TO TOGGLE · 1 WALL · 2 FLOOR · 3 RAMP · R / WHEEL ROTATE";
+        ? `BUILD ${type.toUpperCase()} · LVL ${level} · ${cost} · ${message||"VALID"} · R/WHEEL TURN · PGUP/DN HEIGHT · CLICK PLACE · B EXIT`
+        : "BUILD OFF · B TO TOGGLE · 1 WALL · 2 FLOOR · 3 RAMP · R/WHEEL TURN · PGUP/DN HEIGHT";
       buildStatus.classList.toggle("build-active",active);
       buildStatus.classList.toggle("build-blocked",active&&message.length>0);
     }
