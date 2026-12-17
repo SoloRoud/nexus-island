@@ -13,7 +13,7 @@ export interface ResourceNodeSnapshot{
  id:string;type:ResourceType;name:string;x:number;y:number;z:number;available:boolean;respawnInMs:number;
 }
 export interface BuildPieceSnapshot{
- id:string;ownerSessionId:string;type:BuildType;x:number;y:number;z:number;yaw:number;createdAt:number;
+ id:string;ownerSessionId:string;type:BuildType;x:number;y:number;z:number;yaw:number;level:number;createdAt:number;
 }
 export interface NetworkLootSnapshot{
  id:string;type:LootType;name:string;x:number;y:number;z:number;collected:boolean;
@@ -79,6 +79,7 @@ function readBuildPieces(value:unknown):BuildPieceSnapshot[]{
     (piece.type!=="wall"&&piece.type!=="floor"&&piece.type!=="ramp")||
     typeof piece.x!=="number"||typeof piece.y!=="number"||typeof piece.z!=="number"||typeof piece.yaw!=="number")return[];
   return[{id:piece.id,ownerSessionId:piece.ownerSessionId,type:piece.type,x:piece.x,y:piece.y,z:piece.z,yaw:piece.yaw,
+    level:typeof piece.level==="number"?piece.level:0,
     createdAt:typeof piece.createdAt==="number"?piece.createdAt:0}];
  });
 }
@@ -120,6 +121,7 @@ export class MultiplayerClient{
  onPlayerDropped?:(player:NetworkPlayerSnapshot)=>void;onPlayerLanded?:(player:NetworkPlayerSnapshot)=>void;
  onInventoryUpdated?:(inventory:NetworkInventory)=>void;onLootUpdated?:(items:NetworkLootSnapshot[])=>void;
  onResourcesUpdated?:(nodes:ResourceNodeSnapshot[])=>void;onBuildPiecesUpdated?:(pieces:BuildPieceSnapshot[])=>void;
+ onBuildRejected?:(reason:string)=>void;
  onMatchEvent?:(message:string)=>void;onPlayerEliminated?:(reason:string)=>void;
  onLatency?:(milliseconds:number)=>void;onCorrection?:(player:NetworkPlayerSnapshot,reason:string)=>void;
  constructor(private readonly serverUrl:string){}
@@ -151,6 +153,9 @@ export class MultiplayerClient{
    });
    room.onMessage("resource-snapshot",payload=>this.onResourcesUpdated?.(readResources(payload)));
    room.onMessage("build-snapshot",payload=>this.onBuildPiecesUpdated?.(readBuildPieces(payload)));
+   room.onMessage("build-rejected",payload=>{
+    if(isRecord(payload)&&typeof payload.reason==="string")this.onBuildRejected?.(payload.reason);
+   });
    room.onMessage("player-dropped",payload=>{const p=readSnapshot(payload);if(p)this.onPlayerDropped?.(p);});
    room.onMessage("player-landed",payload=>{const p=readSnapshot(payload);if(p)this.onPlayerLanded?.(p);});
    room.onMessage("inventory-updated",payload=>this.onInventoryUpdated?.(readInventory(payload)));
@@ -173,7 +178,7 @@ export class MultiplayerClient{
  collectItem(itemId:string):void{this.room?.send("collect-item",{itemId});}
  useItem():void{this.room?.send("use-item",{});}
  harvestResource(nodeId:string):void{this.room?.send("harvest-resource",{nodeId});}
- placeBuild(type:BuildType,x:number,z:number,yaw:number):void{this.room?.send("place-build",{type,x,z,yaw});}
+ placeBuild(type:BuildType,x:number,z:number,yaw:number,level=0):void{this.room?.send("place-build",{type,x,z,yaw,level});}
  sendTransform(transform:PlayerTransform):void{this.room?.send("player-transform",transform);}
  async disconnect():Promise<void>{const room=this.room;this.room=null;this._sessionId=null;if(room)await room.leave();this.onStatus?.("OFFLINE");}
 }
