@@ -52,14 +52,14 @@ function createBuildModel(type: BuildType, preview = false): THREE.Group {
   } else {
     // Sloped deck with side rails. The same geometry is used by the preview.
     const deck = new THREE.Group();
-    deck.rotation.x = -0.42;
+    deck.rotation.x = -Math.PI / 4;
     group.add(deck);
     for (let index = 0; index < 7; index += 1) {
       const z = -1.72 + index * 0.57;
       addBox(deck, new THREE.BoxGeometry(3, 0.11, 0.52), plank, 0, 0, z);
     }
     for (const x of [-1.37, 1.37]) {
-      addBox(deck, new THREE.BoxGeometry(0.18, 0.2, 4), beam, x, -0.12, 0);
+      addBox(deck, new THREE.BoxGeometry(0.18, 0.2, 4.25), beam, x, -0.12, 0);
     }
   }
 
