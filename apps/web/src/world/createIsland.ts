@@ -25,7 +25,7 @@ export interface IslandCollisionData {
   cylinders: StaticCylinderCollider[];
 }
 
-function terrainHeight(x: number, z: number): number {
+export function terrainHeight(x: number, z: number): number {
   const radius = Math.sqrt(x * x + z * z);
   const edge = THREE.MathUtils.smoothstep(radius, 58, 76);
   const hills =
