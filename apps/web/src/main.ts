@@ -239,7 +239,7 @@ async function start(): Promise<void> {
     const rawZ=hit&&hit.distance<=14?hit.point.z:position.z+Math.cos(followCamera.getYaw())*4.5;
     const x=Math.round(rawX/3)*3,z=Math.round(rawZ/3)*3;
     const snappedYaw=Math.round(buildYaw/(Math.PI/2))*(Math.PI/2);
-    const baseOffset=selectedBuildType==="wall"?1.5:selectedBuildType==="ramp"?0.72:0.12;
+    const baseOffset=selectedBuildType==="wall"?1.5:selectedBuildType==="ramp"?1.5:0.12;
     const y=terrainHeight(x,z)+baseOffset+buildLevel*3;
     const pieces=matchState?.buildPieces??[];
     const sameCell=pieces.filter(piece=>Math.abs(piece.x-x)<0.5&&Math.abs(piece.z-z)<0.5);
@@ -256,7 +256,7 @@ async function start(): Promise<void> {
     else if(buildLevel>0){
       const supported=selectedBuildType==="wall"
         ?sameCell.some(piece=>piece.type==="floor"&&piece.level===buildLevel)
-        :sameCell.some(piece=>piece.type==="wall"&&piece.level===buildLevel-1);
+        :sameCell.some(piece=>(piece.type==="wall"||piece.type==="ramp")&&piece.level===buildLevel-1);
       if(!supported)reason="NEEDS A SUPPORT PIECE";
     }
     return{x,y,z,yaw:snappedYaw,valid:reason.length===0,reason};
