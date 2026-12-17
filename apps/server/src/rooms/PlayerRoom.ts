@@ -327,7 +327,7 @@ export class PlayerRoom extends Room {
     if(level>0){
       const supported=type==="wall"
         ?sameCell.some(piece=>piece.type==="floor"&&piece.level===level)
-        :sameCell.some(piece=>piece.type==="wall"&&piece.level===level-1);
+        :sameCell.some(piece=>(piece.type==="wall"||piece.type==="ramp")&&piece.level===level-1);
       if(!supported){reject("needs-support");return;}
     }
 
@@ -339,7 +339,7 @@ export class PlayerRoom extends Room {
     }
 
     const groundY=terrainHeight(x,z);
-    const baseOffset=type==="wall"?1.5:type==="ramp"?0.72:0.12;
+    const baseOffset=type==="wall"?1.5:type==="ramp"?1.5:0.12;
     const y=groundY+baseOffset+level*3;
     for(const material of ["wood","stone","metal"] as const){
       player.materials[material]-=cost[material]??0;
