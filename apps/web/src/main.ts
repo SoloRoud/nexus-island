@@ -4,7 +4,7 @@ import { GAME_CONFIG } from "@nexus-island/game-config";
 import type { QualityPreset } from "@nexus-island/game-types";
 import { createRenderer, applyQualityProfile } from "./engine/renderer";
 import { FrameTelemetry } from "./engine/telemetry";
-import { createIsland } from "./world/createIsland";
+import { createIsland, terrainHeight } from "./world/createIsland";
 import { createHud } from "./ui/createHud";
 import { InputManager } from "./player/InputManager";
 import { ThirdPersonCamera } from "./camera/ThirdPersonCamera";
@@ -75,6 +75,10 @@ async function start(): Promise<void> {
   const gliderView = new GliderView(scene);
   const resourceView = new ResourceNodeView(scene);
   const buildView = new BuildView(scene);
+  const buildTerrain = island.getObjectByName("Island terrain") as THREE.Mesh;
+  const buildRaycaster = new THREE.Raycaster();
+  const buildRayOrigin = new THREE.Vector3();
+  const buildRayDirection = new THREE.Vector3();
   const playerPosition = new THREE.Vector3();
   const cameraTarget = new THREE.Vector3();
   const multiplayerServerUrl = (import.meta.env.VITE_GAME_SERVER_URL ?? "").trim();
@@ -90,6 +94,9 @@ async function start(): Promise<void> {
   let buildMode = false;
   let selectedBuildType: BuildType = "wall";
   let buildYaw = 0;
+  let buildLevel = 0;
+  let buildPlacement: {x:number;y:number;z:number;yaw:number;valid:boolean;reason:string} | null = null;
+  let materialInventory = {wood:0,stone:0,metal:0};
   let elapsedSeconds = 0;
 
   const hud = createHud(
@@ -116,7 +123,7 @@ async function start(): Promise<void> {
   hud.setMultiplayerStatus(multiplayerServerUrl ? "CONNECTING" : "SOLO · NO SERVER URL");
   hud.setInventory([], 100, 0);
   hud.setMaterials(0,0,0);
-  hud.setBuildStatus(false,"wall",0);
+  hud.setBuildStatus(false,"wall",0,0);
   hud.setMatchStatus("LOBBY", "CONNECTING TO MATCH SERVICE");
 
   document.addEventListener("pointerlockchange", () => {
@@ -139,6 +146,11 @@ async function start(): Promise<void> {
   renderer.domElement.addEventListener("wheel", (event) => {
     if (!isPlaying) return;
     event.preventDefault();
+    if (buildMode) {
+      buildYaw = (buildYaw + (event.deltaY > 0 ? Math.PI/2 : -Math.PI/2) + Math.PI*2) % (Math.PI*2);
+      hud.setBuildStatus(true,selectedBuildType,buildYaw,buildLevel);
+      return;
+    }
     followCamera.handleWheel(event);
   }, { passive: false });
 
@@ -156,18 +168,20 @@ async function start(): Promise<void> {
     } else if (buildMode && event.code === "Digit3") {
       selectedBuildType="ramp";hud.setBuildStatus(true,selectedBuildType,buildYaw);event.preventDefault();
     } else if (buildMode && event.code === "KeyR") {
-      buildYaw+=Math.PI/2;hud.setBuildStatus(true,selectedBuildType,buildYaw);event.preventDefault();
+      buildYaw=(buildYaw+Math.PI/2)%(Math.PI*2);hud.setBuildStatus(true,selectedBuildType,buildYaw,buildLevel);event.preventDefault();
+    } else if (buildMode && event.code === "PageUp") {
+      buildLevel=Math.min(5,buildLevel+1);hud.setBuildStatus(true,selectedBuildType,buildYaw,buildLevel);event.preventDefault();
+    } else if (buildMode && event.code === "PageDown") {
+      buildLevel=Math.max(0,buildLevel-1);hud.setBuildStatus(true,selectedBuildType,buildYaw,buildLevel);event.preventDefault();
     }
   });
 
   renderer.domElement.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || !isPlaying || !buildMode || !playerController ||
-        !multiplayer?.connected || matchState?.phase !== "active" || localLifeState !== "landed") return;
+        !multiplayer?.connected || matchState?.phase !== "active" || localLifeState !== "landed" ||
+        !buildPlacement?.valid) return;
     event.preventDefault();
-    const position=playerController.getPosition(playerPosition);
-    const x=position.x+Math.sin(followCamera.getYaw())*4.5;
-    const z=position.z+Math.cos(followCamera.getYaw())*4.5;
-    multiplayer.placeBuild(selectedBuildType,x,z,buildYaw);
+    multiplayer.placeBuild(selectedBuildType,buildPlacement.x,buildPlacement.z,buildPlacement.yaw,buildLevel);
   });
 
   window.addEventListener("nexus-reset-camera", () => {
@@ -216,6 +230,38 @@ async function start(): Promise<void> {
     hud.setMatchStatus(title, detail, state.eventMessage);
   };
 
+  const resolveBuildPlacement = (position: THREE.Vector3) => {
+    buildRayOrigin.set(position.x,position.y+1.25,position.z);
+    camera.getWorldDirection(buildRayDirection);
+    buildRaycaster.set(buildRayOrigin,buildRayDirection);
+    const hit=buildTerrain?buildRaycaster.intersectObject(buildTerrain,false)[0]:undefined;
+    const rawX=hit&&hit.distance<=14?hit.point.x:position.x+Math.sin(followCamera.getYaw())*4.5;
+    const rawZ=hit&&hit.distance<=14?hit.point.z:position.z+Math.cos(followCamera.getYaw())*4.5;
+    const x=Math.round(rawX/3)*3,z=Math.round(rawZ/3)*3;
+    const snappedYaw=Math.round(buildYaw/(Math.PI/2))*(Math.PI/2);
+    const baseOffset=selectedBuildType==="wall"?1.5:selectedBuildType==="ramp"?0.72:0.12;
+    const y=terrainHeight(x,z)+baseOffset+buildLevel*3;
+    const pieces=matchState?.buildPieces??[];
+    const sameCell=pieces.filter(piece=>Math.abs(piece.x-x)<0.5&&Math.abs(piece.z-z)<0.5);
+    const cost=selectedBuildType==="wall"?{wood:10,stone:0}:
+      selectedBuildType==="floor"?{wood:6,stone:2}:{wood:8,stone:2};
+    let reason="";
+    if(materialInventory.wood<cost.wood||materialInventory.stone<cost.stone)reason="NOT ENOUGH MATERIALS";
+    else if(Math.hypot(position.x-x,position.z-z)>8.5)reason="TOO FAR · AIM CLOSER";
+    else if(Math.hypot(x,z)>70)reason="OUTSIDE BUILD AREA";
+    else if(pieces.length>=120)reason="BUILD LIMIT REACHED";
+    else if(pieces.filter(piece=>piece.ownerSessionId===multiplayer?.sessionId).length>=24)reason="YOUR BUILD LIMIT REACHED";
+    else if(sameCell.some(piece=>piece.level===buildLevel&&
+      (piece.type===selectedBuildType||piece.type==="ramp"||selectedBuildType==="ramp")))reason="SPACE OCCUPIED";
+    else if(buildLevel>0){
+      const supported=selectedBuildType==="floor"
+        ?sameCell.some(piece=>piece.type==="wall"&&piece.level===buildLevel-1)
+        :sameCell.some(piece=>piece.type==="floor"&&piece.level===buildLevel);
+      if(!supported)reason="NEEDS A SUPPORT PIECE";
+    }
+    return{x,y,z,yaw:snappedYaw,valid:reason.length===0,reason};
+  };
+
   renderer.setAnimationLoop(() => {
     const delta = Math.min(clock.getDelta(), GAME_CONFIG.rendering.maxDeltaSeconds);
     elapsedSeconds += delta;
@@ -261,7 +307,6 @@ async function start(): Promise<void> {
         input.consumeInteractRequest();input.consumeUseItemRequest();hud.setLootPrompt("");
       }
       if(localLifeState!=="landed")buildMode=false;
-      hud.setBuildStatus(buildMode,selectedBuildType,buildYaw);
       gliderView.update(position,followCamera.getYaw(),isFalling&&playerController.getGliding());
 
       followCamera.update(
@@ -269,6 +314,17 @@ async function start(): Promise<void> {
         cameraObstacles,
         delta
       );
+
+      if(buildMode&&localLifeState==="landed"&&matchState?.phase==="active"){
+        buildPlacement=resolveBuildPlacement(position);
+        buildView.setPreview(selectedBuildType,buildPlacement.x,buildPlacement.y,buildPlacement.z,
+          buildPlacement.yaw,buildPlacement.valid,true);
+        hud.setBuildStatus(true,selectedBuildType,buildYaw,buildLevel,buildPlacement.reason);
+      }else{
+        buildPlacement=null;
+        buildView.clearPreview();
+        hud.setBuildStatus(false,selectedBuildType,buildYaw,buildLevel);
+      }
 
       if (
         multiplayer?.connected &&
@@ -344,7 +400,8 @@ async function start(): Promise<void> {
           welcome.inventory.health,
           welcome.inventory.shield
         );
-        hud.setMaterials(welcome.inventory.materials.wood,welcome.inventory.materials.stone,welcome.inventory.materials.metal);
+        materialInventory={...welcome.inventory.materials};
+        hud.setMaterials(materialInventory.wood,materialInventory.stone,materialInventory.metal);
         if (wantsToStartMatch && network.connected) network.readyUp();
       };
       network.onPlayersSnapshot = (players) => {
@@ -385,7 +442,16 @@ async function start(): Promise<void> {
       };
       network.onInventoryUpdated = (inventory) => {
         hud.setInventory(inventory.items,inventory.health,inventory.shield);
-        hud.setMaterials(inventory.materials.wood,inventory.materials.stone,inventory.materials.metal);
+        materialInventory={...inventory.materials};
+        hud.setMaterials(materialInventory.wood,materialInventory.stone,materialInventory.metal);
+      };
+      network.onBuildRejected = (reason) => {
+        const labels:Record<string,string>={
+          "not-enough-materials":"NOT ENOUGH MATERIALS","needs-support":"NEEDS A SUPPORT PIECE",
+          "occupied":"SPACE OCCUPIED","too-far":"TOO FAR","outside-build-area":"OUTSIDE BUILD AREA",
+          "build-limit":"BUILD LIMIT REACHED","player-build-limit":"YOUR BUILD LIMIT REACHED"
+        };
+        hud.setBuildStatus(buildMode,selectedBuildType,buildYaw,buildLevel,labels[reason]??"BUILD REJECTED");
       };
       network.onLootUpdated = (items) => lootView.setItems(items);
       network.onMatchEvent = (message) => {
