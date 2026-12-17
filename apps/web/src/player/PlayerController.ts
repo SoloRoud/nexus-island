@@ -182,11 +182,18 @@ export class PlayerController {
     this.buildingBodies.length = 0;
     for (const piece of pieces) {
       let halfX=1.5,halfY=0.12,halfZ=1.5;
+      let descriptor=RAPIER.RigidBodyDesc.fixed().setTranslation(piece.x,piece.y,piece.z);
       if(piece.type==="wall"){
         const quarterTurn=Math.abs(Math.sin(piece.yaw))>0.5;
         halfX=quarterTurn?0.12:1.5;halfY=1.5;halfZ=quarterTurn?1.5:0.12;
-      }else if(piece.type==="ramp"){halfX=1.5;halfY=0.42;halfZ=2;}
-      const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(piece.x,piece.y,piece.z));
+      }else if(piece.type==="ramp"){
+        halfX=1.5;halfY=0.11;halfZ=2.125;
+        const yawRotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),piece.yaw);
+        const slopeRotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/4);
+        const rotation=yawRotation.multiply(slopeRotation);
+        descriptor=descriptor.setRotation({x:rotation.x,y:rotation.y,z:rotation.z,w:rotation.w});
+      }
+      const body=this.world.createRigidBody(descriptor);
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(halfX,halfY,halfZ).setFriction(0.82),body);
       this.buildingBodies.push(body);
     }
